@@ -17,6 +17,9 @@ Watched dependencies (see "Contexts" below to keep this list current):
 | Node base image (notifier, folders) | `notifier/Dockerfile`, `folders/Dockerfile` | `node:22-alpine` |
 | `web-push` | `notifier/package.json` | `^3.6.7` |
 | `yauzl` | `folders/package.json` | `3.4.0` |
+| `graphql` (syntax check only) | `tests/graphql/package.json` | `16.9.0` |
+| `playwright` (end-to-end tests) | `tests/requirements.txt` | `1.63.0` |
+| GitHub Actions | `.github/workflows/` | `checkout@v4`, `setup-node@v4`, `setup-python@v5`, `upload-artifact@v4`, `docker/setup-qemu-action@v3`, `docker/setup-buildx-action@v3`, `docker/login-action@v3`, `docker/metadata-action@v5`, `docker/build-push-action@v6` |
 
 ## How a review runs
 
@@ -49,3 +52,12 @@ Where to look for components that were added since the last review:
 | Date | Components | Result |
 | --- | --- | --- |
 | 2026-11-13 | Suwayomi-Server v2.4.2366, Komga 1.29.2 | Calls checked: Suwayomi operations unchanged since 2.0.1727 (README), Komga endpoints present in 1.29.2 sources. Komga 1.29.0 changed the error format of `/api/v3` only (RFC 9457); Scrollarr uses `/api/v1` and `/api/v2` and reads errors by HTTP status. Suwayomi 2.3.2238 returns partial results for Manga/Chapters queries: Scrollarr treats any GraphQL `errors` as a failure, which is the same behaviour as before. No regression found. |
+| 2026-12-07 | Seen: Komga 1.30.0 (4 Nov), 1.30.1 (10 Nov), 1.30.2 (not read); Suwayomi-Server: no newer stable release confirmed | **Incomplete, no verdict; state table and README claims unchanged.** The upstream repositories could not be attached, so no call was checked against server sources. Komga 1.30.0 and 1.30.1 notes list no breaking change (1.30.0 stores HTTP sessions in the database by default; 1.30.1 adds CSP headers to the API). Suwayomi pages were stored copies (releases page of 27 Oct, changelog of 29 Nov); a v2.4.2372 is mentioned by a packaging pull request that was not read. See "Open points". Repository checks passed: `check_syntax.sh`, all `unit_*.mjs`, the folders integration tests and three of the four notifier ones (`integration_notifier_detect.mjs` not run). |
+
+## Open points (2026-12-07)
+
+- **Next Suwayomi stable** (changelog "Unreleased", preview only): "user accounts" added to the API, `BASIC_AUTH` deprecated (Scrollarr supports it, in the app, nginx and the notifier), 424 instead of 500 when a source fails, `maxUpdates` removed from subscriptions (none found in `suwayomi-queries.js`).
+- **Suwayomi v2.4.2366** removed "the deprecated REST API". Scrollarr loads covers from `/api/v1/manga/{id}/thumbnail`; the 2026-11-13 log does not say this route was checked. Not verified here either. `node dev/check-suwayomi.mjs <url>` against a 2.4 server covers it.
+- **`web-push` 4.0.0** (6 Nov): ES module without a default export, so `import webpush from 'web-push'` in `notifier/server.js` would fail. `^3.6.7` and the lock file (3.6.7) keep it out; do not raise the range without changing the import.
+- **nginx 1.27** is affected by 2026 security advisories fixed only in newer branches. The upgrade plan is on the branch `ops/COMPAT-2026-S50-remediation`.
+- **Node 22**: 22.23.5 (11 Nov) is a security release. The `node:22-alpine` tag is floating; images pick it up when rebuilt from an updated base.
