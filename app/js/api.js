@@ -11,10 +11,13 @@ import { validateCollector, normalizeSource, normalizeSearch, normalizeAdded } f
 import * as tasksModel from './tasks.js';
 import { deviceId } from './sync.js';
 import * as matching from './matching.js';
+import * as adult from './adult.js';
 import { events, isReachable, retryNow, forgetServer, memo, normTitle, AuthError, OfflineError, ApiError } from './net.js';
 import { idb } from './idb.js';
 
 export { events, isReachable, retryNow, AuthError, OfflineError, ApiError };
+/** Contenu adulte demandé alors que l'affichage est verrouillé : les écrans montrent un écran neutre, jamais le titre. */
+export class LockedError extends Error {}
 
 const base = new URL('.', location.href).pathname;
 const PREFS_KEY = 'scrollarr.servers';     // { [id]: false } pour un serveur désactivé par l'utilisateur
@@ -64,6 +67,9 @@ export async function connect() {
   await Promise.all(servers.filter((s) => s.enabled).map(check));
   titles.clear();
   syncMatches(false).catch(() => {});
+  // Le document « contenu adulte » est lu avant le premier écran : sans lui, une décision manuelle prise sur un autre
+  // appareil ne serait pas appliquée (une série marquée adulte s'afficherait un instant). On n'attend pas plus de 3 s.
+  await Promise.race([syncAdult(false).catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000))]);
   return serverList();
 }
 
@@ -106,7 +112,7 @@ export const hasStore = () => servers.some((s) => s.enabled && s.c.capabilities.
 /** Vrai si chaque serveur utilisé sait dire où en est la lecture d'une série (filtre « Lecture » de la bibliothèque). */
 export const canFilterByStatus = () => active().every((c) => c.capabilities.includes(CAP.PROGRESS_READ));
 /** Change dès que l'ensemble des serveurs utilisés (ou la règle des doublons) change. */
-export const signature = () => active().map((c) => c.id).join('+') + (dedupe() ? '+m' + matchRev : '+all');
+export const signature = () => active().map((c) => c.id).join('+') + (dedupe() ? '+m' + matchRev : '+all') + '+a' + adultRev;
 /** Vrai si l'identifiant appartient à un serveur actuellement utilisable. */
 export function reachable(id) { try { route(id); return true; } catch { return false; } }
 export const serverLabel = (id) => find(id).label;
@@ -184,6 +190,11 @@ export function setProfile(id) {
 
 function tagSeries(c, s) {
   const out = { ...s, id: pid(c, s.id), libraryId: pid(c, s.libraryId), server: c.id };
+  // Classement « contenu adulte » : calculé ici une seule fois, à partir des signaux bruts du lecteur (adult.js).
+  const cls = classOf(c, s.id, s);
+  out.adult = cls.adult;
+  out.adultBy = cls.by;
+  note(out.id, cls.adult);
   if (overlaid(c)) {
     const st = overlay.seriesStats(out.id);
     out.booksReadCount = Math.min(out.booksCount, st.read);
@@ -236,7 +247,7 @@ const inventory = (c) => titles(c.id, () => everySeries(c, {}).then((all) => {
   const byId = new Map();
   const byNorm = new Map();
   for (const s of all) {
-    const e = { id: String(s.id), title: titleOf(s), norm: normTitle(titleOf(s)) };
+    const e = { id: String(s.id), title: titleOf(s), norm: normTitle(titleOf(s)), adultSignal: s.adultSignal === true, genres: s.metadata?.genres || [] };
     byId.set(e.id, e);
     if (!byNorm.has(e.norm)) byNorm.set(e.norm, []);
     byNorm.get(e.norm).push(e);
@@ -282,14 +293,18 @@ const kept = (plan, c, rawId, title) => !plan.verdict(c, rawId, title);
 const byDateDesc = (get) => (a, b) => (get(b) || '').localeCompare(get(a) || '');
 
 async function mergedBooks(method, size, dateOf) {
-  const [parts, hide] = await Promise.all([gather((c) => c[method](size)), shadows().catch(() => NO_HIDE)]);
-  const items = parts.flatMap(([c, r]) => r.content.filter((b) => kept(hide, c, b.seriesId, b.seriesTitle)).map((b) => tagBook(c, b)));
+  const show = showAdult();
+  const ask = show ? size : Math.min(200, size * 3); // verrouillé : on demande plus, une part sera écartée
+  const [parts, hide, gate] = await Promise.all([gather((c) => c[method](ask)), shadows().catch(() => NO_HIDE), adultGate(show)]);
+  const items = parts.flatMap(([c, r]) => r.content.filter((b) => kept(hide, c, b.seriesId, b.seriesTitle) && !gate.raw(c, b.seriesId)).map((b) => tagBook(c, b)));
   if (dateOf && parts.length > 1) items.sort(byDateDesc(dateOf));
   return { content: items.slice(0, size) };
 }
 async function mergedSeries(method, size, dateOf) {
-  const [parts, hide] = await Promise.all([gather((c) => c[method](size)), shadows().catch(() => NO_HIDE)]);
-  const items = parts.flatMap(([c, r]) => r.content.filter((s) => kept(hide, c, s.id, titleOf(s))).map((s) => tagSeries(c, s)));
+  const show = showAdult();
+  const ask = show ? size : Math.min(200, size * 3);
+  const [parts, hide] = await Promise.all([gather((c) => c[method](ask)), shadows().catch(() => NO_HIDE)]);
+  const items = parts.flatMap(([c, r]) => r.content.filter((s) => kept(hide, c, s.id, titleOf(s))).map((s) => tagSeries(c, s)).filter((s) => show || !s.adult));
   if (parts.length > 1) items.sort(byDateDesc(dateOf));
   return { content: items.slice(0, size) };
 }
@@ -301,7 +316,9 @@ export async function libraries() {
 }
 export async function genres() {
   const all = (await gather((c) => c.genres())).flatMap(([, list]) => list);
-  return [...new Set(all)].sort((a, b) => a.localeCompare(b));
+  // Verrouillé : les genres qui classent une série comme adulte ne sont pas proposés non plus.
+  const shown = showAdult() ? all : all.filter((g) => !adult.genreMatches([g], genreList));
+  return [...new Set(shown)].sort((a, b) => a.localeCompare(b));
 }
 
 const merged = memo(20000);
@@ -311,23 +328,29 @@ const SORTERS = {
   added: byDateDesc((s) => s.created),
 };
 
-export async function seriesList({ libraryId, page = 0, size = 30, ...filters } = {}) {
+/**
+ * `adult: false` écarte le contenu adulte même quand l'affichage est déverrouillé (filtre de la bibliothèque). Verrouillé,
+ * il est toujours écarté : il faut alors tout réunir avant de découper en pages (une page entière pourrait disparaître).
+ */
+export async function seriesList({ libraryId, page = 0, size = 30, adult: adultOption, ...filters } = {}) {
   const hide = await shadows().catch(() => NO_HIDE);
   const list = active();
+  const show = showAdult(adultOption);
   // Le serveur ne connaît pas l'état de lecture d'un profil secondaire : ce filtre se fait ici.
   const status = overlay ? filters.readStatus : undefined;
   if (status) delete filters.readStatus;
+  const visible = (s) => show || !s.adult;
   // Un seul serveur concerné : on lui laisse la pagination.
-  if (!status && (libraryId || list.length === 1)) {
+  if (!status && show && (libraryId || list.length === 1)) {
     const [c, rawLib] = libraryId ? route(libraryId) : [list[0], undefined];
     const res = await c.seriesList({ ...filters, libraryId: rawLib, page, size });
     return { content: res.content.filter((s) => kept(hide, c, s.id, titleOf(s))).map((s) => tagSeries(c, s)), last: res.last };
   }
   // Plusieurs serveurs : on réunit tout, puis on trie et on découpe ici.
-  const all = await merged(JSON.stringify([filters, libraryId, status]), async () => {
+  const all = await merged(JSON.stringify([filters, libraryId, status, show]), async () => {
     const only = libraryId ? route(libraryId) : null;
     const parts = only ? [[only[0], await everySeries(only[0], { ...filters, libraryId: only[1] })]] : await gather((c) => everySeries(c, filters));
-    let items = parts.flatMap(([c, rows]) => rows.filter((s) => kept(hide, c, s.id, titleOf(s))).map((s) => tagSeries(c, s)));
+    let items = parts.flatMap(([c, rows]) => rows.filter((s) => kept(hide, c, s.id, titleOf(s))).map((s) => tagSeries(c, s))).filter(visible);
     if (status) items = items.filter((s) => statusOf(s) === status);
     // Une recherche garde l'ordre de pertinence de chaque serveur.
     return filters.search ? items : items.sort(SORTERS[filters.sort] || SORTERS.title);
@@ -337,16 +360,26 @@ export async function seriesList({ libraryId, page = 0, size = 30, ...filters } 
 
 export const seriesNew = (size = 20) => mergedSeries('seriesNew', size, (s) => s.created);
 export const seriesUpdated = (size = 20) => mergedSeries('seriesUpdated', size, (s) => s.lastModified);
-export async function series(id) { const [c, raw] = route(id); return tagSeries(c, await c.series(raw)); }
+export async function series(id) {
+  const [c, raw] = route(id);
+  const out = tagSeries(c, await c.series(raw));
+  if (out.adult && !showAdult()) throw new LockedError();
+  return out;
+}
 /** Tous les chapitres d'une série, dans l'ordre de lecture. */
-export async function seriesBooks(id) { const [c, raw] = route(id); return (await c.seriesBooks(raw)).map((b) => tagBook(c, b)); }
+export async function seriesBooks(id) {
+  const [c, raw] = route(id);
+  const [guard, books] = await Promise.all([guardSeries(c, raw), c.seriesBooks(raw)]);
+  return books.map((b) => tagBook(c, b));
+}
 
 export const booksLatest = (size = 20) => mergedBooks('booksLatest', size, (b) => b.created);
 export async function booksOnDeck(size = 20) {
   if (!overlay) return mergedBooks('booksOnDeck', size);
   // Profil secondaire : la suite de chaque série dont le dernier chapitre ouvert est terminé.
   const seen = new Set();
-  const last = overlay.recent().filter((b) => reachable(b.id) && !seen.has(b.seriesId) && seen.add(b.seriesId));
+  const gate = await adultGate();
+  const last = overlay.recent().filter((b) => reachable(b.id) && !gate.id(b.seriesId) && !seen.has(b.seriesId) && seen.add(b.seriesId));
   const next = await Promise.all(last.filter((b) => b.readProgress.completed).slice(0, 8).map((b) => nextBook(b.id).catch(() => null)));
   return { content: next.filter((b) => b && !b.readProgress).slice(0, size) };
 }
@@ -356,11 +389,13 @@ export async function booksOnDeck(size = 20) {
  */
 async function overlayBooks(method, size, own) {
   const owners = active().filter(keeps);
-  const parts = owners.length ? await Promise.allSettled(owners.map((c) => c[method](size))) : [];
-  const hide = owners.length ? await shadows().catch(() => NO_HIDE) : NO_HIDE;
+  const show = showAdult();
+  const ask = show ? size : Math.min(200, size * 3);
+  const parts = owners.length ? await Promise.allSettled(owners.map((c) => c[method](ask))) : [];
+  const [hide, gate] = await Promise.all([owners.length ? shadows().catch(() => NO_HIDE) : NO_HIDE, adultGate(show)]);
   const theirs = parts.flatMap((r, i) => (r.status === 'fulfilled'
-    ? r.value.content.filter((b) => kept(hide, owners[i], b.seriesId, b.seriesTitle)).map((b) => tagBook(owners[i], b)) : []));
-  return { content: [...own, ...theirs].sort(byDateDesc((b) => b.readProgress?.readDate)).slice(0, size) };
+    ? r.value.content.filter((b) => kept(hide, owners[i], b.seriesId, b.seriesTitle) && !gate.raw(owners[i], b.seriesId)).map((b) => tagBook(owners[i], b)) : []));
+  return { content: [...own.filter((b) => !gate.id(b.seriesId)), ...theirs].sort(byDateDesc((b) => b.readProgress?.readDate)).slice(0, size) };
 }
 export async function booksInProgress(size = 20) {
   if (!overlay) return mergedBooks('booksInProgress', size, (b) => b.readProgress?.readDate);
@@ -372,11 +407,24 @@ export async function booksRecentlyRead(size = 100) {
   return overlayBooks('booksRecentlyRead', size, overlay.recent().filter((b) => reachable(b.id)));
 }
 
-export async function book(id) { const [c, raw] = route(id); return tagBook(c, await c.book(raw)); }
+export async function book(id) {
+  const [c, raw] = route(id);
+  const b = await c.book(raw);
+  await guardSeries(c, b.seriesId);
+  return tagBook(c, b);
+}
 /** Pages d'un chapitre : [{ number, url, mediaType, width?, height?, fallbackUrl? }]. */
 export function bookPages(id) { const [c, raw] = route(id); return c.bookPages(raw); }
-export async function nextBook(id) { const [c, raw] = route(id); return tagBook(c, await c.nextBook(raw)); }
-export async function previousBook(id) { const [c, raw] = route(id); return tagBook(c, await c.previousBook(raw)); }
+// Un chapitre voisin d'une série adulte n'est jamais proposé quand l'affichage est verrouillé.
+async function sibling(id, method) {
+  const [c, raw] = route(id);
+  const b = await c[method](raw);
+  if (!b) return b;
+  try { await guardSeries(c, b.seriesId); } catch (e) { if (e instanceof LockedError) return null; throw e; }
+  return tagBook(c, b);
+}
+export const nextBook = (id) => sibling(id, 'nextBook');
+export const previousBook = (id) => sibling(id, 'previousBook');
 
 // ───────────── Images ─────────────
 
@@ -615,7 +663,7 @@ function toTask(k, raw) {
 /** Vrai si au moins un collecteur utilisable sait déclarer ses tâches. */
 export const canTrackTasks = () => trackers().length > 0;
 /** Tâches connues de cet appareil : en cours d'abord, puis les dernières terminées. */
-export const tasks = () => taskList.map((task) => ({
+export const tasks = () => taskList.filter((task) => !hiddenSeries(task.seriesId)).map((task) => ({
   ...task,
   collectorLabel: collectorLabel(task.collector),
   retryable: (task.state === 'failed' || task.state === 'cancelled') && collectorCan(task.collector, CAP.COLLECT_RETRY),
@@ -652,7 +700,7 @@ function retryOpts() {
 }
 const collectorCan = (id, cap) => { const k = collectors.find((x) => x.id === id); return !!k && k.capabilities.includes(cap) && collectorUsable(k); };
 /** Nombre de tâches en attente ou en cours, pour le résumé affiché dans les réglages. */
-export const activeTaskCount = () => taskList.filter(tasksModel.isActive).length;
+export const activeTaskCount = () => taskList.filter((task) => tasksModel.isActive(task) && !hiddenSeries(task.seriesId)).length;
 
 /** Collecteurs de cette installation, pour l'écran de réglages. */
 export const collectorList = () => collectors.map((k) => ({
@@ -878,12 +926,15 @@ export async function copies(id, title) {
   const plan = await shadows({ all: true });
   if (!plan.on) return out;
   const v = plan.verdict(c, raw, title ?? plan.inv.get(c.id)?.byId.get(raw)?.title ?? '');
-  if (v) out.hiddenBy = { ...place(v.by), reason: v.reason };
+  const show = showAdult();
+  // Une série adulte n'est jamais nommée sur la fiche d'une autre quand l'affichage est verrouillé.
+  const secret = (serverId, id) => !show && adultIds.has(prefixed(serverId, id));
+  if (v && !secret(v.by.server, v.by.id)) out.hiddenBy = { ...place(v.by), reason: v.reason };
   const mine = plan.list.findIndex((x) => x.id === c.id);
   for (const c2 of plan.list.slice(mine + 1)) {
     for (const y of plan.inv.get(c2.id)?.byId.values() || []) {
       const w = plan.verdict(c2, y.id, y.title);
-      if (w && w.by.server === c.id && w.by.id === raw) out.hides.push({ id: pid(c2, y.id), server: c2.id, serverLabel: c2.label, title: y.title, reason: w.reason });
+      if (w && w.by.server === c.id && w.by.id === raw && !secret(c2.id, y.id)) out.hides.push({ id: pid(c2, y.id), server: c2.id, serverLabel: c2.label, title: y.title, reason: w.reason });
     }
   }
   return out;
@@ -953,9 +1004,13 @@ export async function manualMatches() {
   const list = active();
   const invs = new Map();
   await Promise.all(list.map(async (c) => { try { invs.set(c.id, await inventory(c)); } catch { /* inconnu */ } }));
+  const show = showAdult();
   const side = (r) => {
     const inv = invs.get(r.s);
-    return { server: r.s, serverLabel: connector(r.s)?.label || r.s, id: r.i, title: inv?.byId.get(r.i)?.title || r.t, state: !inv ? 'unknown' : inv.byId.has(r.i) ? 'ok' : 'missing' };
+    const entry = inv?.byId.get(r.i);
+    // Verrouillé, le titre d'une série adulte n'est pas montré ; sans inventaire on ne sait pas : par prudence, on le cache aussi.
+    const hidden = !show && (!inv ? adultIds.has(prefixed(r.s, r.i)) : !!entry && classOfEntry(connector(r.s), entry).adult);
+    return { server: r.s, serverLabel: connector(r.s)?.label || r.s, id: r.i, title: hidden ? '' : entry?.title || r.t, hidden, state: !inv ? 'unknown' : inv.byId.has(r.i) ? 'ok' : 'missing' };
   };
   return matching.entries(matchDoc).map((x) => ({ key: x.key, kind: x.kind, at: x.at, a: side(x.a), b: side(x.b), ineffective: skipped.has(x.key) }))
     .sort((x, y) => y.at - x.at || (x.key < y.key ? -1 : 1));
@@ -970,7 +1025,192 @@ export async function matchCandidates(shown, query) {
   const group = new Set((matching.groupOf(matchDoc, refOf(shown)) || []).map(matching.refKey));
   const others = active().filter((c) => c.id !== me.id);
   const results = await Promise.allSettled(others.map(async (c) => (await c.seriesList({ search: query, page: 0, size: 30 })).content.map((s) => ({ c, s }))));
+  const show = showAdult();
   return results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
-    .filter(({ c, s }) => !group.has(matching.refKey({ s: c.id, i: String(s.id) })))
+    .filter(({ c, s }) => !group.has(matching.refKey({ s: c.id, i: String(s.id) })) && (show || !classOf(c, s.id, s).adult))
     .map(({ c, s }) => ({ id: pid(c, s.id), server: c.id, serverLabel: c.label, title: titleOf(s) }));
+}
+
+
+// ───────────── Contenu adulte ─────────────
+// Règles (classement, décisions, code PIN, durée du déverrouillage) : adult.js, sans navigateur ni réseau. Ici : la façade
+// calcule le classement de chaque série une seule fois (`adult`, `adultBy`), écarte le contenu adulte de toutes les
+// listes tant que l'affichage est verrouillé, et garde le document des décisions, un seul pour l'installation, dans le
+// stockage clé-valeur des serveurs (comme les décisions sur les doublons plus haut ; sans stockage, il reste sur l'appareil).
+// L'état « déverrouillé » lui-même vit dans lock.js (en mémoire seulement) : il est branché ici par setAdultGate.
+const ADULT_KEY = 'scrollarr.adult';         // copie de l'appareil, et clé du document sur les serveurs
+const ADULT_IDS_KEY = 'scrollarr.adult.ids'; // séries connues comme adultes sur cet appareil (identifiants préfixés)
+let adultDoc = adult.sanitize(readJson(ADULT_KEY, null));
+let decisions = decisionMap(adultDoc);
+let genreList = adult.genresOf(adultDoc);
+let adultRev = 0;      // change à chaque décision, changement de genres ou de verrou : entre dans signature()
+let adultGen = 0;      // augmente à chaque changement local, pour repérer ceux qui arrivent pendant un échange
+let adultSyncing = false;
+let adultPulledAt = 0;
+let adultPushTimer;
+let unlockedNow = () => false;
+/** Événement « change » : décision, genres ou verrou ; detail.remote vaut vrai si elle vient d'un autre appareil. */
+export const adultEvents = new EventTarget();
+
+function decisionMap(doc) { return new Map(adult.entries(doc).map((e) => [adult.refKey({ s: e.s, i: e.i }), e.kind])); }
+
+// Séries connues comme adultes (jamais les autres) : les écrans qui n'ont pas la série en main (abonnements, téléchargements,
+// tâches) y cherchent de quoi se masquer. Une série jamais vue sur cet appareil n'y figure pas : ces écrans la montrent alors.
+let adultIds = new Set(readJson(ADULT_IDS_KEY, []));
+let idsTimer = 0;
+function note(id, isAdult) {
+  if (adultIds.has(id) === isAdult) return;
+  if (isAdult) adultIds.add(id); else adultIds.delete(id);
+  clearTimeout(idsTimer);
+  idsTimer = setTimeout(() => { try { localStorage.setItem(ADULT_IDS_KEY, JSON.stringify([...adultIds].slice(-5000))); } catch { /* stockage plein */ } }, 200);
+}
+
+/** Branche l'état déverrouillé (lock.js) : une fonction qui dit si le contenu adulte peut s'afficher. */
+export function setAdultGate(fn) { unlockedNow = fn; adultChanged(); }
+/** À appeler quand le verrou change : les listes déjà calculées sont à refaire. */
+export function adultChanged({ remote = false } = {}) {
+  adultRev++;
+  merged.clear();
+  adultEvents.dispatchEvent(new CustomEvent('change', { detail: { remote } }));
+}
+/** Le contenu adulte peut-il s'afficher ? `option === false` : non, même déverrouillé (filtre de la bibliothèque). */
+const showAdult = (option) => unlockedNow() && option !== false;
+export const adultUnlocked = () => unlockedNow();
+
+/** Classement d'une série à partir de ce que son lecteur en dit (signaux bruts) et du document des décisions. */
+function classOf(c, rawId, s) {
+  return adult.classify({
+    decision: decisions.get(adult.refKey({ s: c.id, i: String(rawId) })) ?? null,
+    server: s?.adultSignal === true,
+    genres: s?.metadata?.genres,
+  }, genreList);
+}
+const classOfEntry = (c, e) => classOf(c, e.id, { adultSignal: e.adultSignal, metadata: { genres: e.genres } });
+
+/**
+ * Vrai si cette série (identifiant préfixé) est connue comme adulte et que l'affichage est verrouillé : pour les écrans
+ * qui n'ont que l'identifiant (abonnements, téléchargements, tâches).
+ */
+export function hiddenSeries(id) { return !!id && !unlockedNow() && adultIds.has(String(id)); }
+
+/** Série (identifiant natif) refusée si elle est adulte et que l'affichage est verrouillé : LockedError. */
+async function guardSeries(c, raw) {
+  if (showAdult()) return;
+  const cls = classOf(c, raw, await c.series(raw));
+  note(pid(c, raw), cls.adult);
+  if (cls.adult) throw new LockedError();
+}
+
+/**
+ * Qui masquer parmi des chapitres : `raw(connecteur, idNatifDeSérie)` ou `id(idPréfixéDeSérie)` renvoient vrai pour les
+ * chapitres d'une série adulte (ou d'une série qu'on ne sait pas classer) quand l'affichage est verrouillé. Déverrouillé,
+ * rien n'est lu. Un connecteur dont l'inventaire manque : ses chapitres sont écartés, par prudence.
+ */
+async function adultGate(show = showAdult()) {
+  if (show) return { raw: () => false, id: () => false };
+  const known = new Map(); // connecteur → { inv, set : identifiants natifs des séries adultes }
+  await Promise.all(active().map(async (c) => {
+    try { const inv = await inventory(c); known.set(c.id, { inv, set: adultSetOf(c, inv) }); } catch { /* inventaire inconnu */ }
+  }));
+  const raw = (c, seriesId) => {
+    const k = known.get(c.id);
+    const id = String(seriesId);
+    return !k || !k.inv.byId.has(id) || k.set.has(id);
+  };
+  return { raw, id: (prefixed) => { try { const c = find(prefixed); return raw(c, rawId(c, prefixed)); } catch { return true; } } };
+}
+// Identifiants natifs des séries adultes d'un inventaire, recalculés seulement quand décisions, genres ou verrou changent.
+const adultSets = new WeakMap();
+function adultSetOf(c, inv) {
+  const hit = adultSets.get(inv);
+  if (hit?.rev === adultRev) return hit.set;
+  const set = new Set();
+  for (const e of inv.byId.values()) {
+    const isAdult = classOfEntry(c, e).adult;
+    if (isAdult) set.add(e.id);
+    note(pid(c, e.id), isAdult);
+  }
+  adultSets.set(inv, { rev: adultRev, set });
+  return set;
+}
+
+// ── Document des décisions et des genres ──
+
+function setAdultDoc(doc, { share = true, remote = false } = {}) {
+  adultDoc = doc;
+  decisions = decisionMap(doc);
+  genreList = adult.genresOf(doc);
+  try { localStorage.setItem(ADULT_KEY, JSON.stringify(doc)); } catch { /* stockage plein : le document reste en mémoire */ }
+  adultChanged({ remote });
+  if (share) { adultGen++; pushAdult(); }
+}
+function pushAdult() { clearTimeout(adultPushTimer); adultPushTimer = setTimeout(() => syncAdult(true).catch(() => {}), 800); }
+
+/** Échange avec les serveurs. Sans `force`, pas plus d'une lecture toutes les 15 secondes. Renvoie vrai si l'échange a eu lieu. */
+export async function syncAdult(write = false, { force = false } = {}) {
+  if (adultSyncing || !hasStore()) return false;
+  if (!write && !force && Date.now() - adultPulledAt < 15000) return false;
+  adultSyncing = true;
+  try {
+    let text;
+    try { text = await getClientSetting(ADULT_KEY); } catch { return false; } // serveur injoignable : on réessaiera, sans rien écraser
+    let remote = null;
+    try { remote = JSON.parse(text); } catch { /* rien d'enregistré */ }
+    adultPulledAt = Date.now();
+    const gen = adultGen;
+    const union = adult.mergeDocs(adultDoc, remote);
+    if (JSON.stringify(union) !== JSON.stringify(adultDoc)) setAdultDoc(union, { share: false, remote: true });
+    if (write || JSON.stringify(union) !== JSON.stringify(adult.sanitize(remote))) {
+      try { await setClientSetting(ADULT_KEY, JSON.stringify(union)); } catch { adultPulledAt = 0; return false; }
+    }
+    if (adultGen !== gen) pushAdult();
+    return true;
+  } finally { adultSyncing = false; }
+}
+
+const adultCtx = () => ({ device: deviceId(), now: Date.now() });
+const adultRef = (id, title = '') => { const c = find(id); return adult.ref(c.id, rawId(c, id), title); };
+
+/** Genres qui classent une série comme adulte (liste de l'installation). */
+export const adultGenres = () => [...genreList];
+export const adultDefaultGenres = () => [...adult.DEFAULT_GENRES];
+export function setAdultGenres(list) {
+  setAdultDoc(adult.setGenres(adultDoc, list, adultCtx()).doc);
+  return { undo: () => {} };
+}
+/** Nombre de décisions manuelles actives. */
+export const adultDecisionCount = () => adult.entries(adultDoc).length;
+
+/**
+ * « Marquer comme contenu adulte » (`wantAdult` vrai) ou « Ce n'est pas du contenu adulte » (faux), pour une série.
+ * La décision manuelle l'emporte sur tout le reste ; si le classement automatique dit déjà la même chose, la décision est
+ * retirée plutôt que gardée pour rien. Renvoie { ok, undo, adult } ; refus : { ok: false, reason: 'full' | 'invalid' }.
+ */
+export async function setAdultDecision(id, title, wantAdult) {
+  const [c, raw] = route(id);
+  const r = adult.ref(c.id, raw, title);
+  const before = decisions.get(adult.refKey(r)) ?? null;
+  const seen = await c.series(raw);
+  const auto = adult.classify({ server: seen.adultSignal === true, genres: seen.metadata?.genres }, genreList).adult;
+  const apply = (kind) => {
+    const res = kind ? adult.decide(adultDoc, kind, r, adultCtx()) : adult.clear(adultDoc, r, adultCtx());
+    if (res.ok) { setAdultDoc(res.doc); note(id, (kind ? kind === 'adult' : auto)); }
+    return res;
+  };
+  const res = apply(wantAdult === auto ? null : wantAdult ? 'adult' : 'safe');
+  if (!res.ok) return res;
+  return { ok: true, adult: wantAdult, undo: () => { apply(before); } };
+}
+
+/**
+ * La série est-elle adulte ? Ignore le verrou (sert à décider ce qu'on envoie au service de notifications) ; null si on ne
+ * peut pas le savoir (serveur injoignable, série introuvable).
+ */
+export async function isAdultSeries(id) {
+  try {
+    const [c, raw] = route(id);
+    const cls = classOf(c, raw, await c.series(raw));
+    note(id, cls.adult);
+    return cls.adult;
+  } catch { return null; }
 }

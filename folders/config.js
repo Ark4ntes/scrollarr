@@ -3,7 +3,7 @@
 // explicite, variables connues, limites numériques.
 import { promises as fs, constants } from 'node:fs';
 import { join } from 'node:path';
-import { isIgnoredName } from './naming.js';
+import { isIgnoredName, DEFAULT_ADULT_DIRS, adultKey } from './naming.js';
 
 export class ConfigError extends Error {}
 
@@ -19,7 +19,7 @@ const LIMITS = {
   FOLDERS_TRUST_PROXY: ['trustProxy', 0, 0, 1],
   FOLDERS_PROGRESS_FLUSH_SECONDS: ['progressFlushSeconds', 3, 0, 60], // regroupement des écritures de progression (0 : tout de suite)
 };
-const TEXTS = ['FOLDERS_AUTH', 'FOLDERS_USER', 'FOLDERS_PASSWORD', 'FOLDERS_LIBRARIES_DIR', 'FOLDERS_DATA_DIR', 'FOLDERS_COOKIE_PATH'];
+const TEXTS = ['FOLDERS_AUTH', 'FOLDERS_USER', 'FOLDERS_PASSWORD', 'FOLDERS_LIBRARIES_DIR', 'FOLDERS_DATA_DIR', 'FOLDERS_COOKIE_PATH', 'FOLDERS_ADULT_DIR'];
 export const KNOWN = new Set([...Object.keys(LIMITS), ...TEXTS]);
 
 /** Lit l'environnement ; lève ConfigError avec un message d'une ligne. */
@@ -56,6 +56,13 @@ export function readConfig(env) {
   config.dataDir = text('FOLDERS_DATA_DIR') || '/data';
   config.cookiePath = text('FOLDERS_COOKIE_PATH') || '/';
   if (!/^\/[A-Za-z0-9._~\/-]*$/.test(config.cookiePath)) fail('FOLDERS_COOKIE_PATH doit être un chemin commençant par « / ».');
+
+  // Sous-dossier adulte : un nom choisi remplace ceux par défaut (une seule orthographe, sans tenir compte de la casse).
+  const adult = text('FOLDERS_ADULT_DIR').trim();
+  if (adult && (/[\/\\\u0000-\u001f]/.test(adult) || adult === '.' || adult === '..' || adult.startsWith('.') || adult.length > 100)) {
+    fail('FOLDERS_ADULT_DIR doit être un nom de dossier simple (ni « / », ni « \\ », ni point en tête, 100 caractères au plus).');
+  }
+  config.adultDirs = adult ? [adultKey(adult)] : [...DEFAULT_ADULT_DIRS];
 
   // Délais de validité de l'index (§4.8) ; fixes en production, réglables par les tests.
   Object.assign(config, { listTtlMs: 60000, seriesTtlMs: 30000, retryMs: 5000 });

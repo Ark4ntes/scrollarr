@@ -12,7 +12,8 @@ Find the symptom, read the cause, apply the fix. The tables come first; the comm
 | You edited `.env` and nothing changed | The container reads `.env` only when it is created. | `docker compose up -d --force-recreate`, then check with "Check the addresses the container uses". |
 | Pages or covers fail, the banner says "Server unreachable: only downloaded chapters can be read." now and then | The proxy answered 502 or 504 (server down or too slow), or the server took more than 15 seconds. After a failure, the app stops asking for 15 seconds. Typical cases: a Suwayomi chapter that is not downloaded (it is first fetched from its source, allowed up to 180 s); disks of a NAS waking up. | Retry after a moment. For Suwayomi, ask the server to download the series (*Download* menu, *Have Suwayomi download the whole series*). Look for 502 and 504 in `docker logs scrollarr`. |
 | Outside your network, every server is *Unreachable* | A proxy in front of Scrollarr (for example an access control profile) refuses you with an HTML 403 page; the app reads that as an unreachable server. | Expected if you restricted access ([Synology](synology.md#6-keep-it-on-the-local-network-only-access-control-profile)). Use a VPN, or change the rule. |
-| "Wrong username or password." | Wrong credentials. Komga wants your **email**, Suwayomi and Folders a user name. | Retry. For the folders service, the user and password are the ones in `.env`. |
+| "Wrong username or password." | Wrong credentials. Komga wants your **email**, Suwayomi and Folders a user name. | Retry. For the folders service, the user and password are the ones in `.env`. If Suwayomi is in "simple login" mode, this message is expected whatever you type (see [Connectors](connectors.md)): switch Suwayomi to "UI login". |
+| After updating Suwayomi to a version with user accounts, Scrollarr shows an error instead of the sign-in page | Expected from Suwayomi's sources, not tested: the tokens issued by the older version are refused, and the renewal fails with an error that Scrollarr does not yet read as "signed out". | *Settings > Servers*, *Sign out* of Suwayomi, sign in again (same user name and password). Planned fix: [COMPAT-WATCH](../COMPAT-WATCH.md). |
 | "Could not sign in (error 429)" on *Folders* | Too many failed sign-ins: 5 per 15 minutes by default. The count is per address as Scrollarr sees it, so behind a reverse proxy everybody shares it. | Wait 15 minutes, or `docker restart scrollarr-folders` (the count is kept in memory). |
 | "No server is configured on this installation..." | `SUWAYOMI_URL`, `KOMGA_URL` and `FOLDERS_URL` are all empty. | Fill one in `.env`, then recreate the container. |
 | The same series shows twice, or two different series show as one | The automatic match compares titles only: a folder named "Dr. Stone T01 à T18 [CBZ FR]" is not "Dr. Stone", and two unrelated series can share a title. | On the series page: *Group with another series...* in the menu (same series), or the line *Also on ...* then *Not the same series* (different series). Details: [Several servers at once](connectors.md#correcting-duplicates-by-hand). |
@@ -43,6 +44,17 @@ Find the symptom, read the cause, apply the fix. The tables come first; the comm
 | The main profile is called "Principal" in the English interface | Version 0.9.0 and earlier stored and showed that French name. Since 0.9.1 it is shown as "Main" in English (the default name is translated when displayed). | Update. A name you chose yourself is never translated. You can rename it: *Settings > Profile > Manage profiles*, then the menu next to it, *Rename*. |
 | A subscription vanished | The app removes a subscription only when its series is reported as not found twice, at least 24 hours apart (series deleted on the server, or a folder renamed). | Subscribe again from the series page. |
 | "Profiles are not available with this server. Subscriptions stay on this device." | Only *Folders* is switched on: it has no key-value store. | Switch on Suwayomi or Komga too. |
+
+### 18+ content
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| A series disappeared from the library, home or subscriptions | It is classed as 18+ (a decision, the server's flag, or a genre of the list) and the content is locked. After updating to 0.12.0 every adult series is hidden until a PIN is set. | Set a PIN in *Settings > 18+ content* and unlock. To change the classification of one series, unlock and use *This is not adult content* in its menu; to change the genres, *Genres treated as 18+*. |
+| The 18+ filter and the "Also search 18+ sources" button are missing | The profile has no PIN: it cannot unlock, so nothing is offered. | Set a PIN for that profile. |
+| "The PIN needs a secure connection (HTTPS)" | The browser only offers WebCrypto on HTTPS or `localhost`. | Open Scrollarr over HTTPS. |
+| "Too many attempts. Try again in N s." | Wrong PINs are slowed down per device. | Wait; the delay grows with each failure and is forgotten after 24 hours without one. |
+| PIN forgotten | There is no reset in the app. | See [Security: forgotten PIN](security.md#forgotten-pin). |
+| An adult series still shows | The server gave no signal and no genre matches (for example a Suwayomi series whose extension was removed). | Unlock, then *Mark as adult content* in its menu. |
 
 ## Folders service
 

@@ -13,6 +13,8 @@ const byNumber = (a, b) => (a.metadata?.numberSort ?? a.number ?? 0) - (b.metada
 async function loadBook(id) {
   await downloads.load();
   const dl = downloads.get(id);
+  // Un chapitre téléchargé d'une série 18+ ne s'ouvre pas non plus tant que l'affichage est verrouillé.
+  if (dl && api.hiddenSeries(dl.seriesId)) throw new api.LockedError();
   const local = dl?.status === 'done' && dl.pages ? { book: dl.book, pages: dl.pages } : null;
   const remote = Promise.all([api.book(id), api.bookPages(id)]).then(([book, pages]) => ({ book, pages }));
   if (!local) {
@@ -22,7 +24,7 @@ async function loadBook(id) {
   // Chapitre téléchargé : le serveur n'a que la progression à apporter. On lui laisse
   // un court instant, puis on ouvre la copie de l'appareil sans attendre davantage.
   remote.catch(() => {});
-  return Promise.race([remote, new Promise((resolve) => setTimeout(resolve, 1500, local))]).catch(() => local);
+  return Promise.race([remote, new Promise((resolve) => setTimeout(resolve, 1500, local))]).catch((e) => { if (e instanceof api.LockedError) throw e; return local; });
 }
 
 /** Chapitre voisin ; hors ligne, on se rabat sur les chapitres téléchargés de la série. */

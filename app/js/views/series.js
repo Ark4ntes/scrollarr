@@ -6,6 +6,7 @@ import { h, icon, cover, toast, sheet, actionSheet, fmtDate, chapterNo, chapterT
 import { t } from '../i18n.js';
 import { seriesTitle, bookProgress } from '../components.js';
 import { back, refresh, go } from '../router.js';
+import * as lock from '../lock.js';
 
 const ORDER_KEY = 'scrollarr.order';
 const STATUS = { ENDED: 'Terminée', ONGOING: 'En cours de parution', ABANDONED: 'Abandonnée', HIATUS: 'En pause' };
@@ -34,6 +35,7 @@ async function loadSeries(id) {
     // Hors ligne et jamais consultée : on reconstruit la fiche à partir des téléchargements.
     const recs = downloads.all().filter((r) => r.seriesId === id);
     if (!(e instanceof api.OfflineError) || !recs.length) throw e;
+    if (api.hiddenSeries(id)) throw new api.LockedError(); // hors ligne, la fiche d'une série 18+ reste verrouillée aussi
     const books = recs.map((r) => r.book).sort((a, b) => (a.metadata?.numberSort ?? 0) - (b.metadata?.numberSort ?? 0));
     return { s: { id, name: recs[0].seriesTitle, booksCount: books.length, metadata: { title: recs[0].seriesTitle, genres: [] } }, books, offline: true };
   }
@@ -58,6 +60,7 @@ export async function series(root, { id }) {
     books.length === 1 ? t('1 chapitre') : t('{n} chapitres', { n: books.length }),
     readCount ? t('{n} lus', { n: readCount }) : null,
     STATUS[s.metadata?.status] ? t(STATUS[s.metadata.status]) : null,
+    s.adult ? t('18+') : null,
     // Avec plusieurs serveurs, on précise d'où vient la série.
     api.multi() ? api.serverLabel(id) : null,
   ].filter(Boolean);
@@ -65,6 +68,8 @@ export async function series(root, { id }) {
   const tracks = api.can(id, CAP.PROGRESS_WRITE);
   // Regrouper n'a de sens que si plusieurs serveurs sont utilisés et que les doublons sont masqués.
   const canGroup = !offline && api.multi() && api.dedupe();
+  // « Marquer comme contenu adulte » n'est proposé que déverrouillé : décider ce qui est caché est aussi une affaire du code.
+  const canMark = !offline && lock.isUnlocked();
   const onServer = !offline && api.canServerDownload(id);
   const collector = onServer ? api.serverDownloadLabel(id) : '';
 
@@ -92,7 +97,7 @@ export async function series(root, { id }) {
       h('div.shero-tone', { 'aria-hidden': 'true' }),
       h('div.shero-bar',
         h('button.iconbtn.glass', { type: 'button', 'aria-label': t('Retour'), onclick: () => back('/library') }, icon('back')),
-        offline || !(tracks || canGroup) ? null : h('button.iconbtn.glass', { type: 'button', 'aria-label': t('Autres actions'), onclick: seriesMenu }, icon('more'))),
+        offline || !(tracks || canGroup || canMark) ? null : h('button.iconbtn.glass', { type: 'button', 'aria-label': t('Autres actions'), onclick: seriesMenu }, icon('more'))),
       h('div.shero-main',
         h('div.shero-cover', cover(api.seriesThumb(id))),
         h('div.shero-text',
@@ -177,7 +182,21 @@ export async function series(root, { id }) {
       tracks ? { icon: 'check', label: t('Marquer toute la série comme lue'), run: () => act(() => api.markSeriesRead(id)) } : null,
       tracks ? { icon: 'refresh', label: t('Remettre toute la série à non lue'), run: () => act(() => api.markSeriesUnread(id)) } : null,
       canGroup ? { icon: 'library', label: t('Regrouper avec une autre série…'), run: groupSheet } : null,
+      canMark ? (s.adult
+        ? { icon: 'close', label: t('Ce n’est pas du contenu adulte'), run: () => markAdult(false) }
+        : { icon: 'lock', label: t('Marquer comme contenu adulte'), run: () => markAdult(true) }) : null,
     ]);
+  }
+
+  // ── Contenu adulte : décision manuelle, la première règle du classement (adult.js) ──
+  async function markAdult(want) {
+    try {
+      const r = await api.setAdultDecision(id, title, want);
+      if (!r.ok) return toast(r.reason === 'full' ? t('Trop de décisions manuelles sur le contenu 18+.') : t('L’action a échoué.'));
+      toast(want ? t('Marquée comme contenu adulte') : t('Marquée comme n’étant pas du contenu adulte'),
+        { action: t('Défaire'), onAction: () => { r.undo(); toast(t('Décision annulée.')); refresh(); }, duration: 7000 });
+      refresh();
+    } catch { toast(t('L’action a échoué.')); }
   }
 
   // ── Doublons ──

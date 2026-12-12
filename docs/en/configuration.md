@@ -31,7 +31,7 @@ The three addresses must exist in the container's environment, even if empty: th
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `SUWAYOMI_URL` | empty | Suwayomi to watch (shared with the main container, see above). |
-| `SUWAYOMI_USER`, `SUWAYOMI_PASSWORD` | empty | Only if Suwayomi asks for authentication. |
+| `SUWAYOMI_USER`, `SUWAYOMI_PASSWORD` | empty | Only if Suwayomi asks for authentication. Used by the notifier: no authentication, then "basic auth", then the "UI login" token. After Suwayomi adds user accounts, they must be those of an account (the first account keeps the former user name and password). |
 | `KOMGA_URL`, `KOMGA_API_KEY` | empty | Komga to watch: the address and an API key created in Komga. Both are needed for Komga. |
 | `VAPID_SUBJECT` | `mailto:admin@localhost` | Contact address required by the Web Push protocol, as `mailto:you@example.com`. |
 | `POLL_MINUTES` | `10` | Minutes between two checks for new chapters. The smallest value taken is 0.05. |
@@ -65,6 +65,7 @@ The next ones are read by the service but `docker-compose.yml` does not pass the
 | `FOLDERS_PROGRESS_FLUSH_SECONDS` | `3` | 0 to 60 | At most one write per progress file in this interval. `0` writes at once. A hard kill can lose the last few seconds. |
 | `FOLDERS_LIBRARIES_DIR` | `/libraries` | a folder | Where the libraries are mounted in the container. Each direct sub-folder is one library. |
 | `FOLDERS_DATA_DIR` | `/data` | a folder | Where it keeps its data. Compose mounts `./data/folders` there. |
+| `FOLDERS_ADULT_DIR` | `_adulte`, `_adult`, `_18+`, `_18plus` | a folder name | Name of the adult sub-folder at the root of each library (see `folders/README.md`). A value replaces the default names. Case is ignored. No `/` or `\`, no leading dot. |
 
 Numbers must be whole numbers inside the range, otherwise the service does not start.
 
@@ -121,6 +122,7 @@ To develop on the app, `docker-compose.dev.yml` mounts `app/` and the nginx temp
 | Reading progress of the **main** profile | In Suwayomi or Komga, as their own reading history. With only the folders service, in `data/folders/progress/main/`. |
 | Profile list, subscriptions, progress of the other profiles | In the key-value store of each active server that has one (Suwayomi "meta" entries, Komga "client settings"), under keys starting with `scrollarr.`. The folders service has no such store. |
 | Progress of another profile on a *Folders* series | In `data/folders/progress/<profile id>/`. |
+| Adult (18+) content: the profile's PIN record (hash only), the decisions and the genre list | The same key-value store: `pin` inside the profile list (`scrollarr.profiles`), the rest in the document `scrollarr.adult`. See [Security](security.md#18-content-and-the-pin). |
 | Shared history of finished downloads | The same key-value store, as one document for the whole installation. |
 | Push subscriptions and keys | `data/notifier/` |
 | Theme, language, reader settings, which servers are on, the profile open on this device, a copy of the subscriptions | The browser of each device (`localStorage`). |

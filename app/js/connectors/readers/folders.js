@@ -15,6 +15,10 @@ import { CAP } from '../contract.js';
 
 const SORTS = { title: 'metadata.titleSort,asc', updated: 'lastModified,desc', added: 'created,desc' };
 
+// Signal brut pour le classement « contenu adulte » (calculé par la façade) : la série vit dans le sous-dossier adulte.
+const withSignal = (s) => (s && s.adult === true ? { ...s, adultSignal: true } : s);
+const withSignals = (page) => (page && Array.isArray(page.content) ? { ...page, content: page.content.map(withSignal) } : page);
+
 export function createFolders({ base }) {
   const ID = 'folders';
   let profile = null; // profil actif ; null = principal (pas de paramètre, le service prend `main`)
@@ -89,12 +93,12 @@ export function createFolders({ base }) {
     genres: async () => [],
 
     seriesList({ libraryId, readStatus, search, sort = 'title', page = 0, size = 30 } = {}) {
-      return read('/api/v1/series' + qs({ library: libraryId, status: readStatus, search, sort: SORTS[sort], page, size, profile }));
+      return read('/api/v1/series' + qs({ library: libraryId, status: readStatus, search, sort: SORTS[sort], page, size, profile })).then(withSignals);
     },
     seriesNew: async () => ({ content: [] }),
     // Séries dont le dossier a été modifié le plus récemment : de quoi remplir l'accueil sans rien mémoriser.
-    seriesUpdated: (size) => read('/api/v1/series' + qs({ sort: SORTS.updated, size, profile })),
-    series: (id) => read(`/api/v1/series/${id}` + qs({ profile })),
+    seriesUpdated: (size) => read('/api/v1/series' + qs({ sort: SORTS.updated, size, profile })).then(withSignals),
+    series: (id) => read(`/api/v1/series/${id}` + qs({ profile })).then(withSignal),
     async seriesBooks(seriesId) {
       return (await read(`/api/v1/series/${seriesId}/books` + qs({ profile }))).content;
     },

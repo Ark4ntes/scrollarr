@@ -31,7 +31,7 @@ Les trois adresses doivent exister dans l'environnement du conteneur, même vide
 | Variable | Défaut | Effet |
 | --- | --- | --- |
 | `SUWAYOMI_URL` | vide | Suwayomi à surveiller (partagée avec le conteneur principal, voir ci-dessus). |
-| `SUWAYOMI_USER`, `SUWAYOMI_PASSWORD` | vide | Seulement si Suwayomi demande une authentification. |
+| `SUWAYOMI_USER`, `SUWAYOMI_PASSWORD` | vide | Seulement si Suwayomi demande une authentification. Utilisés par le notifier : sans authentification, puis « basic auth », puis le jeton « UI login ». Quand Suwayomi ajoutera les comptes utilisateurs, ce doivent être ceux d'un compte (le premier compte garde l'ancien identifiant et l'ancien mot de passe). |
 | `KOMGA_URL`, `KOMGA_API_KEY` | vide | Komga à surveiller : l'adresse et une clé d'API créée dans Komga. Les deux sont nécessaires pour Komga. |
 | `VAPID_SUBJECT` | `mailto:admin@localhost` | Contact exigé par le protocole Web Push, sous la forme `mailto:vous@exemple.fr`. |
 | `POLL_MINUTES` | `10` | Minutes entre deux vérifications des nouveaux chapitres. La plus petite valeur prise en compte est 0,05. |
@@ -65,6 +65,7 @@ Les suivantes sont lues par le service, mais `docker-compose.yml` ne les transme
 | `FOLDERS_PROGRESS_FLUSH_SECONDS` | `3` | 0 à 60 | Au plus une écriture par fichier de progression dans cet intervalle. `0` : écriture immédiate. Un arrêt brutal peut faire perdre les dernières secondes. |
 | `FOLDERS_LIBRARIES_DIR` | `/libraries` | un dossier | Où les bibliothèques sont montées dans le conteneur. Chaque sous-dossier direct est une bibliothèque. |
 | `FOLDERS_DATA_DIR` | `/data` | un dossier | Où le service garde ses données. Compose y monte `./data/folders`. |
+| `FOLDERS_ADULT_DIR` | `_adulte`, `_adult`, `_18+`, `_18plus` | un nom de dossier | Nom du sous-dossier adulte à la racine de chaque bibliothèque (voir `folders/README.md`). Une valeur remplace les noms par défaut. La casse est ignorée. Ni `/` ni `\`, pas de point en tête. |
 
 Les nombres doivent être entiers et dans l'intervalle, sinon le service ne démarre pas.
 
@@ -121,6 +122,7 @@ Pour développer l'application, `docker-compose.dev.yml` monte `app/` et le mod�
 | Progression du profil **principal** | Dans Suwayomi ou Komga, comme leur propre historique de lecture. Avec le seul service Dossiers, dans `data/folders/progress/main/`. |
 | Liste des profils, abonnements, progression des autres profils | Dans le stockage clé-valeur de chaque serveur actif qui en a un (entrées « meta » de Suwayomi, « client settings » de Komga), sous des clés commençant par `scrollarr.`. Le service Dossiers n'en a pas. |
 | Progression d'un autre profil sur une série *Dossiers* | Dans `data/folders/progress/<identifiant du profil>/`. |
+| Contenu adulte (18+) : l'enregistrement du code PIN du profil (empreinte seulement), les décisions et la liste des genres | Le même stockage clé-valeur : `pin` dans la liste des profils (`scrollarr.profiles`), le reste dans le document `scrollarr.adult`. Voir [Sécurité](security.md#contenu-18-et-code-pin). |
 | Historique partagé des téléchargements terminés | Le même stockage clé-valeur, en un seul document pour toute l'installation. |
 | Clés et abonnements push | `data/notifier/` |
 | Thème, langue, réglages du lecteur, serveurs activés, profil ouvert sur l'appareil, copie des abonnements | Le navigateur de chaque appareil (`localStorage`). |

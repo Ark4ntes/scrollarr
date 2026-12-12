@@ -483,3 +483,14 @@ body.reading:has(.reader[data-bg="white"]) { background: #fff; }
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
   .spinner { animation: none; border-top-color: var(--line); border-right-color: var(--accent); }
 }
+
+/* ── Contenu 18+ : verrou, saisie du code, genres ── */
+.lockbtn { position: fixed; left: 12px; bottom: calc(var(--tab-h) + var(--safe-b) + 12px); z-index: 60; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--sheet); color: var(--ink); box-shadow: 0 4px 14px rgba(0, 0, 0, .22); cursor: pointer; }
+.lockbtn[hidden] { display: none; }
+body:has(.cta) .lockbtn { bottom: calc(var(--safe-b) + 86px); }
+body.reading .lockbtn { bottom: calc(var(--safe-b) + 14px); opacity: .75; }
+.pin-msg { min-height: 1.3em; margin: 0; color: var(--accent); font-weight: 600; }
+.login-form input[data-pin] { letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+.sheet textarea { display: block; width: calc(100% - 20px); margin: 0 10px 10px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 4px; background: var(--sheet); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
+.sheet textarea:focus { border-color: var(--ink); outline: none; }
+.chips.static.adult-filter .chip.on { color: var(--paper); }

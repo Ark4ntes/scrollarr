@@ -67,7 +67,7 @@ async function subscriptions(body) {
 async function downloaded(body) {
   await downloads.load();
   const paint = async () => {
-    const recs = downloads.all();
+    const recs = downloads.visible(); // les chapitres d'une série 18+ restent sur l'appareil, mais ne sont pas listés tant que le contenu est verrouillé
     if (!recs.length) {
       fill(body, emptyState(t('Aucun chapitre hors ligne'),
         downloads.supported()

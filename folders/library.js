@@ -50,7 +50,7 @@ export function createLibraries({ config, mounts, flags, log = console, onScan =
     });
     reg.add(sid, lib.name, entry.rel);
     return {
-      id: sid, kind: entry.kind, title: entry.title, cover: scanned.cover ?? null, chapters, byId, scannedAt: now(),
+      id: sid, kind: entry.kind, adult: !!entry.adult, title: entry.title, cover: scanned.cover ?? null, chapters, byId, scannedAt: now(),
       created: scanned.birthtimeMs, lastModified: Math.max(scanned.mtimeMs, ...chapters.map((c) => c.lastModified)),
       warnings: scanned.warnings,
     };
@@ -70,7 +70,7 @@ export function createLibraries({ config, mounts, flags, log = console, onScan =
   /** Met la bibliothèque à jour. Les séries déjà connues ne sont relues que si `rescanAll`. */
   async function populate(lib, reg, { rescanAll = false, manual = false } = {}) {
     let listing;
-    try { listing = await listRoot(lib.root); } catch (e) {
+    try { listing = await listRoot(lib.root, config.adultDirs); } catch (e) {
       lib.state = 'unavailable'; lib.listedAt = now();
       return;
     }
@@ -175,7 +175,7 @@ export function createLibraries({ config, mounts, flags, log = console, onScan =
     if (!current) throw new NotFound('série introuvable');
     if (!force && now() - current.scannedAt < config.seriesTtlMs) return { series: current, fresh: false };
     const loc = registry.locate(sid);
-    const entry = { rel: loc.rel, kind: current.kind, title: current.title };
+    const entry = { rel: loc.rel, kind: current.kind, title: current.title, adult: current.adult };
     let scanned;
     try { await confine(lib.root, loc.rel); scanned = await scanSeries(lib.root, entry); } catch {
       // Disparue ou illisible : on relit la bibliothèque pour savoir pourquoi.

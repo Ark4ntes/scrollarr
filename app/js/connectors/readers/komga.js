@@ -9,6 +9,11 @@ const SORTS = { title: 'metadata.titleSort,asc', updated: 'lastModified,desc', a
 const is = (value) => ({ operator: 'is', value });
 const allOf = (conds) => (conds.length === 0 ? undefined : conds.length === 1 ? conds[0] : { allOf: conds });
 
+// Signal brut pour le classement « contenu adulte » (calculé par la façade) : âge minimal de 18 ans ou plus
+// (`metadata.ageRating`, entier ou nul, SeriesMetadataDto de Komga).
+const withSignal = (s) => (s && Number.isInteger(s.metadata?.ageRating) && s.metadata.ageRating >= 18 ? { ...s, adultSignal: true } : s);
+const withSignals = (page) => (page && Array.isArray(page.content) ? { ...page, content: page.content.map(withSignal) } : page);
+
 export function createKomga({ base }) {
   const ID = 'komga';
 
@@ -76,11 +81,11 @@ export function createKomga({ base }) {
       if (condition) body.condition = condition;
       if (search) body.fullTextSearch = search;
       // Avec une recherche plein texte, on garde le tri par pertinence du serveur.
-      return read('/api/v1/series/list' + qs({ page, size, sort: search ? undefined : SORTS[sort] }), { method: 'POST', body });
+      return read('/api/v1/series/list' + qs({ page, size, sort: search ? undefined : SORTS[sort] }), { method: 'POST', body }).then(withSignals);
     },
-    seriesNew: (size) => read('/api/v1/series/new' + qs({ size })),
-    seriesUpdated: (size) => read('/api/v1/series/updated' + qs({ size })),
-    series: (id) => read(`/api/v1/series/${id}`),
+    seriesNew: (size) => read('/api/v1/series/new' + qs({ size })).then(withSignals),
+    seriesUpdated: (size) => read('/api/v1/series/updated' + qs({ size })).then(withSignals),
+    series: (id) => read(`/api/v1/series/${id}`).then(withSignal),
 
     async seriesBooks(seriesId) {
       const out = [];

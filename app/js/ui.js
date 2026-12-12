@@ -51,6 +51,7 @@ const P = {
   play: '<path d="M8 5.5v13l10.5-6.5z"/>',
   pause: '<path d="M8 5.5v13M16 5.5v13"/>',
   offline: '<path d="M4 4l16 16M8.5 16.5a5 5 0 0 1 7 0M5.5 13a9.5 9.5 0 0 1 3.2-2.1m4.2-.8a9.500 9.500 0 0 1 5.600 2.900M2.500 9.500A14 14 0 0 1 6 7m4-1.300A14 14 0 0 1 21.500 9.500"/><circle cx="12" cy="19.500" r=".6"/>',
+  lock: '<rect x="5" y="10.500" width="14" height="9.500" rx="2"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>',
   refresh: '<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.500 4.500v4.500H15"/>',
 };
 export function icon(name, size = 22) {
@@ -70,8 +71,8 @@ export function toast(message, { action, onAction, duration = 3500 } = {}) {
 }
 
 /** Feuille qui monte depuis le bas de l'écran. Renvoie une fonction de fermeture. */
-export function sheet(title, build) {
-  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+export function sheet(title, build, { onClose } = {}) {
+  const close = () => { if (!wrap.isConnected) return; wrap.remove(); document.removeEventListener('keydown', onKey); onClose?.(); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   const body = h('div.sheet-body');
   const wrap = h('div.sheet-wrap', { onclick: (e) => { if (e.target === wrap) close(); } },

@@ -57,6 +57,17 @@ const seed = [
   ['The Lantern Guard', 'L3', 27, ['Super-héros', 'Action'], 'ONGOING', 'M. Okafor', 'Every district has a lantern. Every lantern has a keeper.', 280],
 ];
 
+// ADULT=1 : jeu d'essai du contenu 18+ (SAFE-001). Les séries s'ajoutent À LA FIN pour ne changer aucun numéro existant ;
+// sans ce drapeau, la bibliothèque est exactement celle des autres suites.
+//   Pacte Écarlate    ageRating 18  -> adulte pour Scrollarr
+//   Ombres Mûres      ageRating 16  -> pas adulte (le seuil est 18)
+if (process.env.ADULT === '1') {
+  seed.push(
+    ['Le Pacte Écarlate', 'L1', 8, ['Drame'], 'ONGOING', 'Ino Satomi', 'Un pacte signé à la lueur des bougies.', 8, false, { ageRating: 18 }],
+    ['Ombres Mûres', 'L1', 7, ['Drame'], 'ONGOING', 'Ino Satomi', 'Des histoires pour lecteurs avertis, sans plus.', 330, false, { ageRating: 16 }],
+  );
+}
+
 const series = [];
 const books = [];
 const progress = new Map(); // bookId → { page, completed, readDate }
@@ -83,12 +94,12 @@ function addBook(s, n, created) {
   return b;
 }
 
-seed.forEach(([title, libraryId, count, genres, status, author, summary, hue, tall], i) => {
+seed.forEach(([title, libraryId, count, genres, status, author, summary, hue, tall, extra], i) => {
   const created = NOW - (200 - i * 13) * DAY;
   const s = {
     id: 'S' + String(i + 1).padStart(3, '0'), libraryId, name: title, url: '/data/' + title,
     created: iso(created), lastModified: iso(created), fileLastModified: iso(created), deleted: false, oneshot: false,
-    metadata: { title, titleSort: title, status, summary, genres, tags: [], language: 'fr', publisher: '', readingDirection: tall ? 'WEBTOON' : 'RIGHT_TO_LEFT', alternateTitles: [], links: [], sharingLabels: [], totalBookCount: status === 'ENDED' ? count : null, created: iso(created), lastModified: iso(created) },
+    metadata: { title, titleSort: title, status, summary, genres, tags: [], language: 'fr', publisher: '', readingDirection: tall ? 'WEBTOON' : 'RIGHT_TO_LEFT', alternateTitles: [], links: [], sharingLabels: [], totalBookCount: status === 'ENDED' ? count : null, created: iso(created), lastModified: iso(created), ...extra },
     booksMetadata: { authors: [{ name: author, role: 'writer' }, { name: author, role: 'penciller' }], tags: [], summary: '', summaryNumber: '', notableEntities: [], created: iso(created), lastModified: iso(created) },
     _hue: hue, tall: !!tall,
   };

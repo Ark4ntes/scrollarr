@@ -4,6 +4,14 @@
 const IGNORED = new Set(['@eadir', '#recycle', 'thumbs.db', '__macosx']);
 export const isIgnoredName = (name) => name.startsWith('.') || IGNORED.has(name.toLowerCase());
 
+// Sous-dossier « adulte » à la racine d'une bibliothèque : ses enfants directs sont des séries marquées `adult`,
+// lui-même n'est pas une série. Noms reconnus sans tenir compte de la casse ; tous commencent par « _ » pour ne
+// jamais se confondre avec le titre d'une vraie série (dont l'identifiant changerait). FOLDERS_ADULT_DIR les remplace.
+export const DEFAULT_ADULT_DIRS = Object.freeze(['_adulte', '_adult', '_18+', '_18plus']);
+/** Forme comparée d'un nom de sous-dossier adulte : Unicode NFC, espaces de bord retirés, minuscules. */
+export const adultKey = (name) => displayName(name).toLowerCase();
+export const isAdultDirName = (name, names = DEFAULT_ADULT_DIRS) => names.includes(adultKey(name));
+
 const IMAGE = /\.(jpe?g|png|webp|gif|avif)$/i;
 const ARCHIVE = /\.(cbz|zip)$/i;
 const COVER = /^cover\.(jpe?g|png|webp)$/i;

@@ -4,6 +4,7 @@ import * as store from './store.js';
 import * as downloads from './downloads.js';
 import * as push from './push.js';
 import * as profiles from './profiles.js';
+import * as lock from './lock.js';
 import { h, icon, spinner, toast, emptyState } from './ui.js';
 import { t, lang } from './i18n.js';
 import { go, consumeForward, currentPath, refresh } from './router.js';
@@ -17,6 +18,7 @@ import { more } from './views/more.js';
 import { login } from './views/login.js';
 import { profilesView } from './views/profiles.js';
 import { collect } from './views/collect.js';
+import { lockedScreen, lockButton } from './views/adult.js';
 
 const routes = [
   { re: /^\/home$/, view: home, tab: 'home' },
@@ -75,6 +77,17 @@ addEventListener('offline', paintBanner);
 // Une décision sur les doublons prise sur un autre appareil change ce qui s'affiche : on redessine (sauf en lecture).
 api.matchEvents.addEventListener('change', (e) => { if (e.detail.remote && !document.body.classList.contains('reading')) refresh(); });
 
+// Verrouiller, déverrouiller ou recevoir d'un autre appareil une décision 18+ change ce qui s'affiche : on redessine.
+// En lecture, un verrouillage ramène à l'écran neutre ; un déverrouillage ou une décision distante n'interrompt rien.
+const adultChange = (e) => {
+  if (!ready) return;
+  if (document.body.classList.contains('reading') && !(e.type === 'change' && !lock.isUnlocked())) return;
+  refresh();
+};
+lock.events.addEventListener('change', adultChange);
+api.adultEvents.addEventListener('change', (e) => { if (e.detail.remote) adultChange(e); });
+document.body.append(lockButton());
+
 api.events.addEventListener('unauthorized', () => {
   ready = false;
   if (!currentPath().startsWith('/login')) go('/login', { replace: true });
@@ -84,6 +97,7 @@ api.events.addEventListener('unauthorized', () => {
 function started() {
   downloads.load();
   api.flushProgress();
+  api.syncAdult(false).catch(() => {});
   store.syncFavorites().then(() => store.refreshFavorites()).then(paintDot).catch(() => {});
   push.watchFavorites();
 }
@@ -132,6 +146,12 @@ async function render({ keepScroll = false } = {}) {
   } catch (e) {
     if (id !== seq) return;
     if (e instanceof api.AuthError) { ready = false; return go('/login', { replace: true }); }
+    if (e instanceof api.LockedError) {
+      page.replaceChildren(lockedScreen(() => render()));
+      if (route.reading) document.body.classList.remove('reading');
+      tabbar.hidden = false;
+      return;
+    }
     console.error(e);
     const offline = e instanceof api.OfflineError;
     const notFound = e instanceof api.ApiError && e.status === 404;

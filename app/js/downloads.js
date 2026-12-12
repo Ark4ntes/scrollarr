@@ -35,6 +35,8 @@ export function load() {
 
 export const get = (bookId) => state.get(bookId);
 export const all = () => [...state.values()];
+/** Les téléchargements qu'on peut montrer : pas ceux d'une série adulte tant que l'affichage est verrouillé. */
+export const visible = () => all().filter((r) => !api.hiddenSeries(r.seriesId));
 export const isDone = (bookId) => state.get(bookId)?.status === 'done';
 
 export async function enqueue(book, seriesTitle) {
@@ -118,7 +120,7 @@ export async function removeSeries(seriesId) {
 }
 
 export async function usage() {
-  const local = all().reduce((n, r) => n + (r.bytes || 0), 0);
+  const local = visible().reduce((n, r) => n + (r.bytes || 0), 0);
   let quota = 0;
   try { quota = (await navigator.storage.estimate()).quota || 0; } catch { /* non disponible */ }
   return { used: local, quota };

@@ -2,10 +2,14 @@ import * as api from '../api.js';
 import { h, spinner, emptyState, add, fill } from '../ui.js';
 import { t } from '../i18n.js';
 import { topbar, seriesCard, chips, searchButton } from '../components.js';
+import * as lock from '../lock.js';
+import { askPin } from './adult.js';
 
 // L'état survit à la navigation pour que le retour arrière retrouve la grille telle quelle.
-const state = { libraryId: '', genre: '', status: '', sort: 'title', items: [], page: 0, done: false, key: '' };
-const keyOf = () => [state.libraryId, state.genre, state.status, state.sort, api.signature()].join('|');
+// `adult` : null = le contenu 18+ suit le verrou (affiché dès qu'il est déverrouillé) ; false = masqué même déverrouillé.
+const state = { libraryId: '', genre: '', status: '', sort: 'title', adult: null, items: [], page: 0, done: false, key: '' };
+const keyOf = () => [state.libraryId, state.genre, state.status, state.sort, state.adult, api.signature()].join('|');
+const showing = () => lock.isUnlocked() && state.adult !== false;
 
 /** Permet à un autre écran (recherche par genre) de préparer le filtre. */
 export function presetGenre(genre) {
@@ -33,6 +37,7 @@ export async function library(root) {
     try {
       const res = await api.seriesList({
         libraryId: state.libraryId, genre: state.genre, readStatus: state.status, sort: state.sort, page: state.page, size: 36,
+        adult: state.adult === false ? false : undefined,
       });
       if (key !== keyOf() || !alive) return;
       state.items.push(...res.content);
@@ -63,8 +68,26 @@ export async function library(root) {
       h('select', { onchange: (e) => onChange(e.target.value) },
         options.map(([v, l]) => h('option', { value: v, selected: v === value }, l))));
 
+  // Le filtre 18+ n'existe que pour un profil qui a un code PIN : sans code, il n'y a rien à déverrouiller.
+  const adultChip = h('button.chip', { type: 'button', onclick: async () => {
+    if (showing()) state.adult = false;
+    else if (lock.isUnlocked()) state.adult = null;
+    else if (await askPin()) state.adult = null;
+    else return;
+    paintAdult();
+    reset();
+  } });
+  function paintAdult() {
+    const on = showing();
+    adultChip.classList.toggle('on', on);
+    adultChip.setAttribute('aria-pressed', on ? 'true' : 'false');
+    adultChip.textContent = t('Afficher le contenu 18+');
+  }
+  paintAdult();
+
   add(root, 
     topbar(t('Bibliothèque'), { large: true, actions: [searchButton()] }),
+    lock.hasPin() ? h('div.chips.static.adult-filter', adultChip) : null,
     libs.length > 1
       ? chips([{ value: '', label: t('Tout') }, ...libs.map((l) => ({ value: l.id, label: libName(l) }))], state.libraryId,
         (v) => { state.libraryId = v; reset(); })

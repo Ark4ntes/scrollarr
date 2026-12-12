@@ -24,6 +24,7 @@ Projet indépendant, sans lien avec Suwayomi, Komga ni aucun service de lecture 
 - **Profils.** Plusieurs personnes partagent une installation avec une progression et des abonnements séparés. Ce ne sont pas des comptes : pas de mot de passe.
 - **Plusieurs serveurs.** Suwayomi, Komga et Dossiers peuvent servir ensemble ; les listes sont fusionnées et les doublons de titre ne sont montrés qu'une fois.
 - **Bibliothèque et abonnements.** Filtrez par catégorie, genre et état de lecture, cherchez, suivez une série : un badge « UP » signale les nouveaux chapitres, et la liste vous suit d'un appareil à l'autre. Notifications push facultatives.
+- **Contenu 18+ derrière un code PIN.** Les séries adultes (signalées par le serveur, par une liste de genres, ou par vous) sont cachées partout tant que le code du profil n'est pas saisi. Un rideau de confidentialité, pas un contrôle d'accès : voir [Sécurité](docs/fr/security.md#contenu-18-et-code-pin).
 - **Dossiers.** Lisez de simples dossiers d'images et des archives CBZ/ZIP sans Suwayomi ni Komga.
 - **Collecte depuis les sources de Suwayomi.** Depuis l'écran de recherche, cherchez un titre chez les sources de votre Suwayomi et ajoutez-le à sa bibliothèque. Rien n'est envoyé à une source tant que vous ne le demandez pas.
 - **Suivi des téléchargements.** Demandez à Suwayomi de télécharger des chapitres, puis suivez-les, annulez-les ou relancez-les depuis *Réglages > Téléchargements*.
@@ -104,24 +105,25 @@ Voir aussi : [SECURITY.md](SECURITY.md) (signaler une faille), [CONTRIBUTING.md]
 
 ## Versions de serveurs prises en charge
 
-Dernière revue : 13/11/2026. Une revue hebdomadaire compare chaque nouvelle version des serveurs aux appels que fait Scrollarr (voir [docs/COMPAT-WATCH.md](docs/COMPAT-WATCH.md)). « Revue » signifie que les notes de version et les sources du serveur ont été confrontées aux appels de Scrollarr ; « utilisée » signifie que l'auteur la fait tourner.
+Dernière revue : 12/12/2026. Une revue hebdomadaire compare chaque nouvelle version des serveurs aux appels que fait Scrollarr (voir [docs/COMPAT-WATCH.md](docs/COMPAT-WATCH.md)). « Revue » signifie que les notes de version et les sources du serveur ont été confrontées aux appels de Scrollarr ; « utilisée » signifie que l'auteur la fait tourner.
 
 | Serveur | Revue, aucune régression trouvée | Utilisée par l'auteur | Appels vérifiés |
 | --- | --- | --- | --- |
-| Suwayomi-Server | de la v2.0.1727 à la v2.4.2366 | 2.3 | opérations GraphQL de `app/js/connectors/suwayomi-queries.js` |
+| Suwayomi-Server | de la v2.0.1727 à la v2.4.2373 | 2.3 | opérations GraphQL de `app/js/connectors/suwayomi-queries.js`, routes des couvertures et des pages |
 | Komga | jusqu'à la 1.29.2 | oui | points d'accès REST `/api/v1` et `/api/v2/users/me` de `app/js/connectors/readers/komga.js` |
 
-Hors de ce tableau : les versions publiées après la date ci-dessus et les préversions.
+Hors de ce tableau : les versions publiées après la date ci-dessus et les préversions. La branche de développement de Suwayomi (non publiée : comptes utilisateurs, « basic auth » déprécié, anciennes routes REST retirées) a aussi été lue : rien de ce qu'appelle Scrollarr n'est retiré, les changements annoncés sont planifiés dans [docs/COMPAT-WATCH.md](docs/COMPAT-WATCH.md). La vérification est une lecture des sources, pas une exécution contre un vrai serveur plus récent que le 2.3.
 
 ## État du projet et limites connues
 
 Première version publiée : 0.9.0 (novembre 2026). Les versions et leurs notes sont dans les [Releases](https://github.com/Ark4ntes/scrollarr/releases) ; les images publiées sont décrites dans [Installation](docs/fr/installation.md#quelles-images-existent).
 
 - **Testé.** Des parcours complets (Suwayomi seul, Komga seul, les deux, les quatre modes d'authentification de Suwayomi, hors ligne, profils, dossiers) passent dans Chrome contre les serveurs factices de `dev/` en CI. nginx a été lancé devant ces serveurs factices. L'auteur l'utilise avec de vrais serveurs Suwayomi et Komga pour la lecture, la progression et les profils.
-- **Non essayé.** Safari sur iOS. L'envoi des notifications push (l'abonnement et la détection des nouveaux chapitres fonctionnent en test ; l'envoi lui-même n'a jamais été lancé). La recherche chez les sources et l'ajout d'une série n'ont été testés que contre le serveur factice, pas contre un vrai Suwayomi, et montrent la première page de résultats de chaque source.
+- **Non essayé.** Safari sur iOS. L'envoi des notifications push (l'abonnement et la détection des nouveaux chapitres fonctionnent en test ; l'envoi lui-même n'a jamais été lancé). La recherche chez les sources et l'ajout d'une série n'ont été testés que contre le serveur factice, pas contre un vrai Suwayomi, et montrent la première page de résultats de chaque source. Le mode « simple login » de Suwayomi n'a été testé que contre le serveur factice, et d'après les sources de Suwayomi il n'accepte probablement pas ce qu'envoie Scrollarr (voir [docs/COMPAT-WATCH.md](docs/COMPAT-WATCH.md)).
 - Un chapitre Suwayomi non téléchargé est récupéré chez sa source à l'ouverture : le premier affichage peut prendre plusieurs secondes.
 - Il n'y a pas encore de suivi ni de téléchargement automatique des nouveaux chapitres.
 - Les doublons entre serveurs sont reconnus automatiquement par le titre seulement ; on corrige une erreur ou un oubli à la main sur la page de la série (*Regrouper avec une autre série…*, *Ce n’est pas la même série*). La progression, les chapitres et les couvertures ne sont pas fusionnés : la série du serveur le plus prioritaire est affichée. Une série de Dossiers change d'identifiant quand son dossier est renommé, ce qui casse une décision qui la concerne.
+- Le contenu 18+ n'est caché par un code que dans l'application : qui peut joindre directement vos serveurs ou ouvrir les outils de développement du navigateur le voit encore, un code de 4 à 8 chiffres peut être retrouvé en essayant toutes les combinaisons par qui lit son empreinte sur les serveurs, et les couvertures mises en cache par le navigateur peuvent survivre au verrouillage. Un code oublié s'efface en modifiant le stockage de réglages des serveurs ([Sécurité](docs/fr/security.md#code-oublié)). Pas encore essayé contre un vrai Suwayomi ni un vrai Komga.
 - Deux appareils qui modifient la même entrée d'un profil partagé sans s'être vus : l'une des deux est conservée, la même sur chaque appareil, mais rien n'indique laquelle est la plus récente.
 - Sur iOS, c'est le système qui décide de l'espace que les téléchargements peuvent occuper, et il peut le récupérer si l'application n'est pas sur l'écran d'accueil.
 - Le service Dossiers ne lit que des dossiers d'images et du CBZ/ZIP (ni CBR, RAR, 7z, PDF), et une installation avec Dossiers seul n'a pas de gestion des profils.

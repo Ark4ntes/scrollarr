@@ -75,6 +75,8 @@ export function createSuwayomi({ base }) {
       booksMetadata: { authors },
       categoryIds: (m.categories?.nodes || []).map((c) => String(c.id)),
       started: total > unread || inProgress > 0,
+      // Signal brut pour le classement « contenu adulte » (calculé par la façade) : la source est signalée 18+ par le serveur.
+      adultSignal: m.source?.isNsfw === true,
     };
   }
   const readStatus = (s) => (s.booksCount > 0 && s.booksReadCount === s.booksCount ? 'READ' : s.started ? 'IN_PROGRESS' : 'UNREAD');

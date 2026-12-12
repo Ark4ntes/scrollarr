@@ -32,6 +32,8 @@ function makeReader(id, code, withProgress) {
       'seriesThumb', 'bookThumb'].map((m) => [m, fn])),
     session: async () => ({ name: 'tester' }),
     book: async (raw) => book(raw),
+    // Les listes de chapitres sont filtrées par série (contenu adulte, masqué tant que l'affichage est verrouillé) : la série de chaque chapitre doit exister.
+    seriesList: async () => ({ content: [{ id: 's', booksCount: 1, metadata: { title: 'Overlay series' } }, { id: 's1', booksCount: 1, metadata: { title: 'S1' } }], last: true }),
     ...(withProgress ? Object.fromEntries(['saveProgress', 'markBookRead', 'markBookUnread', 'markSeriesRead', 'markSeriesUnread'].map((m) => [m, rec(m)])) : {}),
   };
 }
