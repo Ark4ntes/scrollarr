@@ -80,7 +80,11 @@ export async function sendTest() {
 /** Le notifier doit connaître les séries suivies : on lui renvoie la liste à chaque changement. */
 export function watchFavorites() {
   let last = '';
-  const sync = async () => {
+  // Un seul envoi à la fois : sinon un envoi parti plus tôt, calculé avant une décision, pouvait arriver après
+  // le bon et remettre une série 18+ dans la liste du notifier. Une demande reçue pendant un envoi en relance un.
+  let running = null;
+  let again = false;
+  const once = async () => {
     if (!(await isEnabled())) return;
     const ids = await announceable();
     const sig = ids.slice().sort().join(',');
@@ -88,6 +92,13 @@ export function watchFavorites() {
     const sub = await current();
     const res = await post('/subscribe', { subscription: sub.toJSON(), favorites: ids, lang: lang() }).catch(() => null);
     if (res?.ok) last = sig;
+  };
+  const sync = () => {
+    if (running) { again = true; return running; }
+    running = (async () => {
+      do { again = false; await once().catch(() => {}); } while (again);
+    })().finally(() => { running = null; });
+    return running;
   };
   storeEvents.addEventListener('favorites', sync);
   api.adultEvents.addEventListener('change', sync); // un classement qui change (décision, genres, autre appareil) change la liste
