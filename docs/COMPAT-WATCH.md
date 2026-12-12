@@ -13,7 +13,7 @@ Watched dependencies (see "Contexts" below to keep this list current):
 
 | Component | Pinned in | Current pin |
 | --- | --- | --- |
-| nginx base image | `Dockerfile` | `nginx:1.27-alpine` |
+| nginx base image | `Dockerfile` | `nginx:1.30-alpine` |
 | Node base image (notifier, folders) | `notifier/Dockerfile`, `folders/Dockerfile` | `node:22-alpine` |
 | `web-push` | `notifier/package.json` | `^3.6.7` |
 | `yauzl` | `folders/package.json` | `3.4.0` |
@@ -59,5 +59,5 @@ Where to look for components that were added since the last review:
 - **Next Suwayomi stable** (changelog "Unreleased", preview only): "user accounts" added to the API, `BASIC_AUTH` deprecated (Scrollarr supports it, in the app, nginx and the notifier), 424 instead of 500 when a source fails, `maxUpdates` removed from subscriptions (none found in `suwayomi-queries.js`).
 - **Suwayomi v2.4.2366** removed "the deprecated REST API". Scrollarr loads covers from `/api/v1/manga/{id}/thumbnail`; the 2026-11-13 log does not say this route was checked. Not verified here either. `node dev/check-suwayomi.mjs <url>` against a 2.4 server covers it.
 - **`web-push` 4.0.0** (6 Nov): ES module without a default export, so `import webpush from 'web-push'` in `notifier/server.js` would fail. `^3.6.7` and the lock file (3.6.7) keep it out; do not raise the range without changing the import.
-- **nginx 1.27** is affected by 2026 security advisories fixed only in newer branches. The upgrade plan is on the branch `ops/COMPAT-2026-S50-remediation`.
+- ~~**nginx 1.27** is affected by 2026 security advisories fixed only in newer branches.~~ Done 2026-12-12: the image moved to `nginx:1.30-alpine` (stable branch; 1.30.7, 1.30.8 and 1.30.9 of 18 Nov, 23 Nov and 9 Dec 2026 carry the security fixes, per https://nginx.org/en/CHANGES-1.30). See `docs/remediation/nginx-1.27.md`.
 - **Node 22**: 22.23.5 (11 Nov) is a security release. The `node:22-alpine` tag is floating; images pick it up when rebuilt from an updated base.

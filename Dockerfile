@@ -1,5 +1,7 @@
 # Scrollarr : fichiers statiques servis par nginx, sans étape de build.
-FROM nginx:1.27-alpine
+# Branche stable 1.30 : l'étiquette flottante reçoit les correctifs de sécurité à chaque reconstruction.
+# (La branche 1.27 n'en reçoit plus ; voir docs/remediation/nginx-1.27.md.)
+FROM nginx:1.30-alpine
 
 LABEL org.opencontainers.image.title="Scrollarr" \
       org.opencontainers.image.description="Vertical manga reader PWA for self-hosted Suwayomi and Komga servers" \

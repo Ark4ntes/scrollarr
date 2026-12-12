@@ -53,7 +53,8 @@ server {
 
     # Serveurs configurés sur cette installation, lus par l'application au démarrage.
     # Un add_header dans un location annule l'héritage de ceux du serveur
-    # (add_header_inherit n'existe qu'à partir de nginx 1.29.3, l'image est en 1.27) :
+    # (add_header_inherit existe depuis nginx 1.29.3 ; on garde la répétition explicite,
+    # qui fonctionne aussi sur un nginx plus ancien utilisé hors de l'image) :
     # les trois en-têtes de sécurité sont donc répétés ici (vérifié par tests/nginx_headers.py).
     location = /servers.json {
         default_type application/json;

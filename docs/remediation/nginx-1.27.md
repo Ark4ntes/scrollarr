@@ -1,6 +1,8 @@
 # Plan de remédiation : image de base `nginx:1.27-alpine`
 
-Rédigé le 2026-12-07 (revue 2026-S50). **Aucun correctif appliqué : en attente de validation.**
+Rédigé le 2026-12-07 (revue 2026-S50). **Appliqué le 2026-12-12** : option 1, `FROM nginx:1.30-alpine`.
+
+Vérifié depuis sur la source officielle (https://nginx.org/en/CHANGES-1.30, consultée le 2026-12-12) : la branche stable 1.30 a reçu des correctifs de sécurité en 1.30.7 (18/11), 1.30.8 (23/11) et 1.30.9 (09/12/2026). L'existence de l'étiquette `1.30-alpine` est vérifiée par la construction de l'image dans la CI.
 
 ## Le problème
 
