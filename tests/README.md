@@ -44,6 +44,7 @@ node tests/unit_folders_archive.mjs  # folders service: hostile archives built b
 node tests/integration_folders_pages.mjs  # folders service: pages, covers, 304, streaming of a 120 MB archive, nothing written (~3 s)
 node tests/integration_folders_invalidation.mjs  # folders service: one test per row of the events table of the study (~4 s)
 node tests/unit_sw_push.mjs         # service worker: the push and notificationclick handlers of app/sw.js run as they are, in an isolated context with a fake `self` (instant)
+node tests/unit_suwayomi_routes.mjs  # Suwayomi HTTP surface: the only /api/v1 paths the code mentions are the cover, page and icon routes; every URL the server hands out or the connector builds matches the service worker's isPage/isThumb; GraphQL bodies are JSON (instant)
 node tests/integration_notifier.mjs  # notifier service over HTTP, started for real with PUSH_DRY_RUN=1 next to the demo servers: startup, VAPID keys, who may subscribe (every Suwayomi auth mode, Komga), subscribe/unsubscribe/test, bad bodies, persistence (~10 s)
 node tests/integration_notifier_detect.mjs  # notifier detection: first check records only, one notification per series and device, languages, followed list, Komga and Suwayomi paths, service credentials, restarts, servers down (checks every 3 s, so ~3 min)
 node tests/integration_notifier_push.mjs    # notifier real sending to a local HTTPS fake push service: encrypted payload decrypted with the device key, VAPID header, 404/410 remove the subscription, other failures keep it (~20 s)

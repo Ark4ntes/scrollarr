@@ -84,6 +84,7 @@ node tests/unit_facade.mjs
 node tests/unit_profiles.mjs
 node tests/unit_profile_name.mjs
 node tests/unit_sw_push.mjs
+node tests/unit_suwayomi_routes.mjs
 ```
 
 Notifier tests (they start the real notifier; run `npm ci --omit=dev` in `notifier/` first, and `openssl` is needed for the two that send for real):

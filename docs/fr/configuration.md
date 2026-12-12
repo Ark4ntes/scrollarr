@@ -31,7 +31,7 @@ Les trois adresses doivent exister dans l'environnement du conteneur, même vide
 | Variable | Défaut | Effet |
 | --- | --- | --- |
 | `SUWAYOMI_URL` | vide | Suwayomi à surveiller (partagée avec le conteneur principal, voir ci-dessus). |
-| `SUWAYOMI_USER`, `SUWAYOMI_PASSWORD` | vide | Seulement si Suwayomi demande une authentification. |
+| `SUWAYOMI_USER`, `SUWAYOMI_PASSWORD` | vide | Seulement si Suwayomi demande une authentification. Utilisés par le notifier : sans authentification, puis « basic auth », puis le jeton « UI login ». Quand Suwayomi ajoutera les comptes utilisateurs, ce doivent être ceux d'un compte (le premier compte garde l'ancien identifiant et l'ancien mot de passe). |
 | `KOMGA_URL`, `KOMGA_API_KEY` | vide | Komga à surveiller : l'adresse et une clé d'API créée dans Komga. Les deux sont nécessaires pour Komga. |
 | `VAPID_SUBJECT` | `mailto:admin@localhost` | Contact exigé par le protocole Web Push, sous la forme `mailto:vous@exemple.fr`. |
 | `POLL_MINUTES` | `10` | Minutes entre deux vérifications des nouveaux chapitres. La plus petite valeur prise en compte est 0,05. |
