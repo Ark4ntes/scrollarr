@@ -31,7 +31,7 @@ The three addresses must exist in the container's environment, even if empty: th
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `SUWAYOMI_URL` | empty | Suwayomi to watch (shared with the main container, see above). |
-| `SUWAYOMI_USER`, `SUWAYOMI_PASSWORD` | empty | Only if Suwayomi asks for authentication. |
+| `SUWAYOMI_USER`, `SUWAYOMI_PASSWORD` | empty | Only if Suwayomi asks for authentication. Used by the notifier: no authentication, then "basic auth", then the "UI login" token. After Suwayomi adds user accounts, they must be those of an account (the first account keeps the former user name and password). |
 | `KOMGA_URL`, `KOMGA_API_KEY` | empty | Komga to watch: the address and an API key created in Komga. Both are needed for Komga. |
 | `VAPID_SUBJECT` | `mailto:admin@localhost` | Contact address required by the Web Push protocol, as `mailto:you@example.com`. |
 | `POLL_MINUTES` | `10` | Minutes between two checks for new chapters. The smallest value taken is 0.05. |

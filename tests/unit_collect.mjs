@@ -100,6 +100,21 @@ await test('search(): a failing source throws, and the next search still works',
   assert.deepEqual((await k.search('8', 'x')).results, []);
 });
 
+// Suwayomi annonce « 424 au lieu de 500 quand une source échoue » (branche de développement, route REST des images) :
+// une source en échec reste isolée, qu'elle réponde 500, 424 ou par une erreur GraphQL, et le serveur reste joignable.
+for (const status of [500, 424]) {
+  await test(`search(): a source answered with HTTP ${status} is an ApiError carrying that status; the server stays reachable and the next search works`, async () => {
+    handlers = {
+      Sources: () => ({ data: { sources: { nodes: [node('9', 'Cassée', 'fr'), node('8', 'Bonne', 'fr')] } } }),
+      SourceSearch: ({ source }) => (source === '9' ? new Response('source failed', { status }) : { data: { fetchSourceManga: { hasNextPage: false, mangas: [] } } }),
+    };
+    const k = collector();
+    await assert.rejects(() => k.search('9', 'x'), (e) => e instanceof net.ApiError && e.status === status && !(e instanceof net.OfflineError));
+    assert.ok(net.isServerReachable('suwayomi'), 'a failing source does not make the server look down');
+    assert.deepEqual((await k.search('8', 'x')).results, []);
+  });
+}
+
 await test('search(): an unknown source is refused before any search is sent', async () => {
   sent.length = 0;
   handlers = { Sources: () => ({ data: { sources: { nodes: [node('1', 'A', 'fr')] } } }) };

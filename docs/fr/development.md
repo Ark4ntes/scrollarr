@@ -80,6 +80,7 @@ node tests/unit_facade.mjs
 node tests/unit_profiles.mjs
 node tests/unit_profile_name.mjs
 node tests/unit_sw_push.mjs
+node tests/unit_suwayomi_routes.mjs
 ```
 
 Tests du notifier (ils lancent le vrai notifier ; lancez d'abord `npm ci --omit=dev` dans `notifier/`, et `openssl` est nécessaire pour les deux qui envoient pour de vrai) :
