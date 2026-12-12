@@ -18,6 +18,8 @@ const defaults = {
   readerBg: 'black',    // black | white
   autoSpeed: 90,        // défilement automatique, en px/s
   keepAwake: true,
+  adultIdleMin: 5,      // contenu 18+ : minutes en arrière-plan avant de reverrouiller
+  adultMaxMin: 60,      // contenu 18+ : durée maximale d'un déverrouillage, en minutes
 };
 let settings;
 export function getSettings() {
@@ -91,8 +93,11 @@ function saveFavs() {
 export const syncFavorites = () => exchange({ write: false });
 
 const isOn = (item) => !!item && !item.del;
-export const favorites = () => Object.values(loadFavs().items).filter(isOn).sort((a, b) => b.added - a.added);
-export const favoriteIds = () => favorites().map((f) => f.id);
+/** Abonnements affichables : ceux d'une série adulte connue sont écartés tant que l'affichage est verrouillé. */
+export const favorites = () => allFavorites().filter((f) => !api.hiddenSeries(f.id));
+const allFavorites = () => Object.values(loadFavs().items).filter(isOn).sort((a, b) => b.added - a.added);
+/** Tous les abonnements, adultes compris : pour décider de ce qu'on envoie au service de notifications (push.js). */
+export const allFavoriteIds = () => allFavorites().map((f) => f.id);
 export const isFavorite = (id) => isOn(loadFavs().items[id]);
 
 export function toggleFavorite(series) {
@@ -133,7 +138,10 @@ export async function refreshFavorites() {
     // Serveur désactivé ou déconnecté : l'abonnement est conservé, simplement pas rafraîchi.
     if (!api.reachable(item.id)) return null;
     try { return await api.series(item.id); }
-    catch (e) { return e instanceof api.ApiError && e.status === 404 ? 'gone' : null; }
+    catch (e) {
+      if (e instanceof api.LockedError) return 'locked'; // série adulte, affichage verrouillé : ni montrée ni comptée
+      return e instanceof api.ApiError && e.status === 404 ? 'gone' : null;
+    }
   });
   const f = loadFavs();
   let changed = false; // un abonnement supprimé : à recopier sur les serveurs
@@ -142,6 +150,7 @@ export async function refreshFavorites() {
   const out = [];
   items.forEach((item, i) => {
     let s = fresh[i];
+    if (s === 'locked') return;
     if (s === 'gone') {
       if (item.goneSince && Date.now() - item.goneSince >= GONE_AFTER) {
         f.items[item.id] = { id: item.id, title: item.title, del: 1, ...stamp(item) };

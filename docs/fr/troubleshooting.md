@@ -44,6 +44,17 @@ Trouvez le symptôme, lisez la cause, appliquez la solution. Les tableaux vienne
 | Un abonnement a disparu | L'application ne retire un abonnement que lorsque sa série est signalée introuvable deux fois, à au moins 24 heures d'écart (série supprimée du serveur, ou dossier renommé). | Abonnez-vous de nouveau depuis la page de la série. |
 | « Les profils ne sont pas disponibles avec ce serveur. Les abonnements restent sur cet appareil. » | Seul *Dossiers* est activé : il n'a pas de stockage clé-valeur. | Activez aussi Suwayomi ou Komga. |
 
+### Contenu 18+
+
+| Symptôme | Cause | Remède |
+| --- | --- | --- |
+| Une série a disparu de la bibliothèque, de l'accueil ou des abonnements | Elle est classée 18+ (une décision, le drapeau du serveur, ou un genre de la liste) et le contenu est verrouillé. Après la mise à jour vers 0.12.0, toutes les séries adultes sont cachées tant qu'aucun code n'est défini. | Définissez un code dans *Réglages > Contenu 18+* et déverrouillez. Pour changer le classement d'une série, déverrouillez et utilisez *Ce n’est pas du contenu adulte* dans son menu ; pour les genres, *Genres considérés comme 18+*. |
+| Le filtre 18+ et le bouton « Chercher aussi dans les sources 18+ » manquent | Le profil n'a pas de code : il ne peut rien déverrouiller, donc rien n'est proposé. | Définissez un code pour ce profil. |
+| « Le code PIN exige une connexion sécurisée (HTTPS) » | Le navigateur ne propose WebCrypto qu'en HTTPS ou sur `localhost`. | Ouvrez Scrollarr en HTTPS. |
+| « Trop d’essais. Réessayez dans N s. » | Les codes faux sont ralentis par appareil. | Attendez ; le délai croît à chaque échec et s'oublie après 24 heures sans échec. |
+| Code oublié | Il n'y a pas de réinitialisation dans l'application. | Voir [Sécurité : code oublié](security.md#code-oublié). |
+| Une série adulte s'affiche quand même | Le serveur n'a donné aucun signal et aucun genre ne correspond (par exemple une série Suwayomi dont l'extension a été retirée). | Déverrouillez, puis *Marquer comme contenu adulte* dans son menu. |
+
 ## Service Dossiers
 
 | Symptôme | Cause | Solution |

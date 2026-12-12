@@ -101,7 +101,7 @@ Un lecteur est un module de `app/js/connectors/readers/` avec une fonction `crea
 | `session()`, `login(user, password)`, `logout()` | Session. `session()` lève `AuthError` quand une connexion est nécessaire. |
 | `libraries()`, `genres()` | Filtres de la bibliothèque. |
 | `seriesList({ libraryId, genre, readStatus, search, sort, page, size })` | Renvoie `{ content, last }`. |
-| `seriesNew(n)`, `seriesUpdated(n)`, `series(id)`, `seriesBooks(id)` | Séries, et chapitres dans l'ordre de lecture. |
+| `seriesNew(n)`, `seriesUpdated(n)`, `series(id)`, `seriesBooks(id)` | Séries, et chapitres dans l'ordre de lecture. Une série peut porter le booléen facultatif `adultSignal` : `true` quand **le serveur lui-même** la signale comme adulte (Suwayomi `source { isNsfw }`, Komga `metadata.ageRating` de 18 ou plus, Dossiers : sous le sous-dossier adulte). Le lecteur ne rapporte que ce signal brut ; la façade décide de ce qui est adulte, avec les décisions de l'utilisateur et la liste des genres ([Sécurité](security.md#contenu-18-et-code-pin)). Absent veut dire « pas de signal », pas « sans risque ». |
 | `booksLatest(n)`, `booksOnDeck(n)`, `booksInProgress(n)`, `booksRecentlyRead(n)` | Rangées de l'accueil et de *Ma liste*. |
 | `book(id)`, `bookPages(id)`, `nextBook(id)`, `previousBook(id)` | `bookPages` renvoie `[{ number, url, mediaType, width?, height?, fallbackUrl? }]`. |
 | `seriesThumb(id)`, `bookThumb(id)` | URL des couvertures. Ce doivent être des chemins de même origine. |

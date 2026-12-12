@@ -1,7 +1,8 @@
 // Notifications push (facultatives) : nécessitent le service « notifier »
 // déployé à côté de l'application.
 import { NOTIFY } from './config.js';
-import { favoriteIds, events as storeEvents } from './store.js';
+import * as api from './api.js';
+import { allFavoriteIds, events as storeEvents } from './store.js';
 import { lang } from './i18n.js';
 
 const FLAG = 'scrollarr.push';
@@ -39,6 +40,16 @@ export async function isEnabled() {
   return localStorage.getItem(FLAG) === '1' && Notification.permission === 'granted' && !!(await current());
 }
 
+/**
+ * Séries que le notifier a le droit de connaître : jamais une série 18+, ouverte ou non (sinon la notification
+ * montrerait son titre écran verrouillé). Une série dont le classement est inconnu est écartée par prudence.
+ */
+async function announceable() {
+  const ids = allFavoriteIds();
+  const verdicts = await Promise.all(ids.map((id) => api.isAdultSeries(id)));
+  return ids.filter((id, i) => verdicts[i] === false);
+}
+
 export async function enable() {
   const key = await serverKey();
   if (!key) throw new Error('no-server');
@@ -46,7 +57,7 @@ export async function enable() {
   const reg = await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription())
     || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }));
-  const res = await post('/subscribe', { subscription: sub.toJSON(), favorites: favoriteIds(), lang: lang() });
+  const res = await post('/subscribe', { subscription: sub.toJSON(), favorites: await announceable(), lang: lang() });
   if (!res.ok) throw new Error('server-' + res.status);
   localStorage.setItem(FLAG, '1');
 }
@@ -71,7 +82,7 @@ export function watchFavorites() {
   let last = '';
   const sync = async () => {
     if (!(await isEnabled())) return;
-    const ids = favoriteIds();
+    const ids = await announceable();
     const sig = ids.slice().sort().join(',');
     if (sig === last) return;
     const sub = await current();
@@ -79,5 +90,6 @@ export function watchFavorites() {
     if (res?.ok) last = sig;
   };
   storeEvents.addEventListener('favorites', sync);
+  api.adultEvents.addEventListener('change', sync); // un classement qui change (décision, genres, autre appareil) change la liste
   sync();
 }

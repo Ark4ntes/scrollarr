@@ -44,6 +44,17 @@ Find the symptom, read the cause, apply the fix. The tables come first; the comm
 | A subscription vanished | The app removes a subscription only when its series is reported as not found twice, at least 24 hours apart (series deleted on the server, or a folder renamed). | Subscribe again from the series page. |
 | "Profiles are not available with this server. Subscriptions stay on this device." | Only *Folders* is switched on: it has no key-value store. | Switch on Suwayomi or Komga too. |
 
+### 18+ content
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| A series disappeared from the library, home or subscriptions | It is classed as 18+ (a decision, the server's flag, or a genre of the list) and the content is locked. After updating to 0.12.0 every adult series is hidden until a PIN is set. | Set a PIN in *Settings > 18+ content* and unlock. To change the classification of one series, unlock and use *This is not adult content* in its menu; to change the genres, *Genres treated as 18+*. |
+| The 18+ filter and the "Also search 18+ sources" button are missing | The profile has no PIN: it cannot unlock, so nothing is offered. | Set a PIN for that profile. |
+| "The PIN needs a secure connection (HTTPS)" | The browser only offers WebCrypto on HTTPS or `localhost`. | Open Scrollarr over HTTPS. |
+| "Too many attempts. Try again in N s." | Wrong PINs are slowed down per device. | Wait; the delay grows with each failure and is forgotten after 24 hours without one. |
+| PIN forgotten | There is no reset in the app. | See [Security: forgotten PIN](security.md#forgotten-pin). |
+| An adult series still shows | The server gave no signal and no genre matches (for example a Suwayomi series whose extension was removed). | Unlock, then *Mark as adult content* in its menu. |
+
 ## Folders service
 
 | Symptom | Cause | Fix |

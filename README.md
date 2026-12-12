@@ -24,6 +24,7 @@ Independent project, not affiliated with Suwayomi, Komga or any commercial readi
 - **Profiles.** Several people share one installation with separate progress and subscriptions. They are not accounts: no password.
 - **Several servers.** Suwayomi, Komga and Folders can be used together; lists are merged and duplicates by title are shown once.
 - **Library and subscriptions.** Filter by category, genre and reading status, search, follow a series: an "UP" badge flags new chapters, and the list follows you across devices. Optional push notifications.
+- **18+ content behind a PIN.** Adult series (flagged by the server, by a genre list, or by you) are hidden everywhere until the profile's PIN is entered. A privacy curtain, not access control: see [Security](docs/en/security.md#18-content-and-the-pin).
 - **Folders.** Read plain folders of images and CBZ/ZIP archives with neither Suwayomi nor Komga.
 - **Collection from Suwayomi's sources.** From the Search screen, look a title up in the sources of your Suwayomi and add it to its library. Nothing is sent to a source until you ask.
 - **Downloads follow-up.** Ask Suwayomi to download chapters, then follow, cancel or retry them from *Settings > Downloads*.
@@ -122,6 +123,7 @@ First published version: 0.9.0 (November 2026). Versions and their notes are und
 - A Suwayomi chapter that is not downloaded is fetched from its source when opened: the first display can take several seconds.
 - There is no automatic follow or download of new chapters yet.
 - Duplicates across servers are recognised automatically by title only; you can correct a wrong or missed match by hand on the series page (*Group with another series...*, *Not the same series*). Progress, chapters and covers are not merged: the series of the highest-priority server is shown. A Folders series changes identifier when its folder is renamed, which breaks a decision about it.
+- 18+ content is hidden by a PIN inside the app only: anyone who can reach your servers directly or open the browser's developer tools still sees it, a 4 to 8 digit PIN can be found by trying every combination by whoever reads its hash on the servers, and covers cached by the browser can outlast the lock. A forgotten PIN is cleared by editing the servers' settings store ([Security](docs/en/security.md#forgotten-pin)). Not yet tried against a real Suwayomi or Komga.
 - Two devices changing the same entry of a shared profile without having seen each other: one of the two is kept, the same on every device, but nothing says which was last.
 - On iOS, the system decides how much storage downloads may use, and may reclaim it if the app is not on the home screen.
 - The folders service reads image folders and CBZ/ZIP only (no CBR, RAR, 7z, PDF), and a folders-only installation has no profile management.

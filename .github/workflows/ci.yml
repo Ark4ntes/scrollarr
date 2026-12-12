@@ -42,6 +42,8 @@ jobs:
         run: node tests/unit_matching.mjs
       - name: Adult content rules, PIN and unlock (unit)
         run: node tests/unit_adult.mjs
+      - name: Adult content in the facade (unit)
+        run: node tests/unit_facade_adult.mjs
       - name: Service worker push handlers (unit)
         run: node tests/unit_sw_push.mjs
       - name: Security headers (nginx)
@@ -95,6 +97,9 @@ jobs:
       - name: E2E manual series matching (two demo servers, two devices, no store)
         if: ${{ !cancelled() }}
         run: python tests/e2e_matching.py
+      - name: E2E adult content behind a PIN (two servers, notifier, folders service)
+        if: ${{ !cancelled() }}
+        run: python tests/e2e_adult.py
       - name: E2E shared task history (two devices)
         if: ${{ !cancelled() }}
         run: python tests/e2e_tasks_shared.py

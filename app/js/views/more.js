@@ -6,6 +6,7 @@ import * as profiles from '../profiles.js';
 import { h, toast, fmtBytes, add, fill, icon, sheet } from '../ui.js';
 import { t } from '../i18n.js';
 import { topbar } from '../components.js';
+import { adultPanel } from './adult.js';
 import { go, refresh } from '../router.js';
 import { APP_VERSION, SOURCE_URL } from '../config.js';
 
@@ -84,7 +85,7 @@ export async function more(root) {
       const list = h('div.matches-list');
       const KIND = { same: t('Même série'), diff: t('Séries différentes') };
       const SIDE = { missing: t('Introuvable chez ce serveur'), unknown: t('Serveur non vérifié') };
-      const side = (x) => h('p.src-sub', h('strong', x.title || x.id), ` · ${x.serverLabel}`, x.state === 'ok' ? '' : ` · ${SIDE[x.state]}`);
+      const side = (x) => h('p.src-sub', h('strong', x.hidden ? t('Série masquée') : x.title || x.id), ` · ${x.serverLabel}`, x.state === 'ok' ? '' : ` · ${SIDE[x.state]}`);
       async function paint() {
         let rows;
         try { rows = await api.manualMatches(); } catch { rows = []; }
@@ -164,6 +165,7 @@ export async function more(root) {
         ? t('Profil ouvert sur cet appareil : {name}.', { name: profiles.displayName(profiles.active()) })
         : t('Ajoutez un profil pour qu’une autre personne ait sa propre progression et ses propres abonnements.')),
       h('a.btn', { href: '#/profiles' }, profiles.list().length > 1 ? t('Changer de profil') : t('Gérer les profils'))),
+    adultPanel(),
     h('section.panel',
       h('h2', t('Affichage')),
       seg(t('Thème'), 'theme', [['auto', t('Comme l’appareil')], ['light', t('Clair')], ['dark', t('Sombre')]]),

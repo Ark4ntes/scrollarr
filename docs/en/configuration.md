@@ -122,6 +122,7 @@ To develop on the app, `docker-compose.dev.yml` mounts `app/` and the nginx temp
 | Reading progress of the **main** profile | In Suwayomi or Komga, as their own reading history. With only the folders service, in `data/folders/progress/main/`. |
 | Profile list, subscriptions, progress of the other profiles | In the key-value store of each active server that has one (Suwayomi "meta" entries, Komga "client settings"), under keys starting with `scrollarr.`. The folders service has no such store. |
 | Progress of another profile on a *Folders* series | In `data/folders/progress/<profile id>/`. |
+| Adult (18+) content: the profile's PIN record (hash only), the decisions and the genre list | The same key-value store: `pin` inside the profile list (`scrollarr.profiles`), the rest in the document `scrollarr.adult`. See [Security](security.md#18-content-and-the-pin). |
 | Shared history of finished downloads | The same key-value store, as one document for the whole installation. |
 | Push subscriptions and keys | `data/notifier/` |
 | Theme, language, reader settings, which servers are on, the profile open on this device, a copy of the subscriptions | The browser of each device (`localStorage`). |

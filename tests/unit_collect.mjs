@@ -199,9 +199,16 @@ await test('default selection: when no source speaks the interface language, eve
   assert.deepEqual(ss.defaultSelection([src('3', 'en', true)], 'fr'), []);
   assert.deepEqual(ss.defaultSelection([], 'fr'), []);
 });
+await test('18+ sources: hidden from the chooser, asked for explicitly, language first then all', () => {
+  const list = [src('1', 'fr'), src('2', 'en', true), src('3', 'fr', true), src('4', 'all', true)];
+  assert.deepEqual(ss.withoutAdult(list).map((x) => x.id), ['1']);
+  assert.deepEqual(ss.adultSelection(list, 'fr').map((x) => x.id), ['3', '4']);
+  assert.deepEqual(ss.adultSelection([src('2', 'en', true), src('5', 'ja', true)], 'fr').map((x) => x.id), ['2', '5']);
+  assert.deepEqual(ss.adultSelection([src('1', 'fr')], 'fr'), []);
+});
 await test('a saved choice wins over the default, ignores sources that no longer exist, and may be empty', () => {
   const list = [src('1', 'fr'), src('2', 'en'), src('4', 'fr', true)];
-  assert.deepEqual(ss.selectedIds(list, ['2', '4', '99'], 'fr'), ['2', '4'], 'an NSFW source ticked by the user is kept');
+  assert.deepEqual(ss.selectedIds(list, ['2', '4', '99'], 'fr'), ['2'], 'a saved NSFW source is never searched by default: it goes through the PIN');
   assert.deepEqual(ss.selectedIds(list, [], 'fr'), []);
   assert.deepEqual(ss.selectedIds(list, null, 'fr'), ['1']);
 });

@@ -39,6 +39,10 @@ Exemple : `SERVERS=suwayomi SUWA_AUTH=ui node dev/mock-servers.mjs`.
 
 Raccourcir les délais de relance automatique (tests et développement seulement) : la clé `scrollarr.dev.retry` du `localStorage` du navigateur, posée depuis la console ou par le test avant le chargement de la page, remplace les délais de 1, 5 et 30 minutes, par exemple `localStorage.setItem('scrollarr.dev.retry', JSON.stringify({ delays: [1500, 1500, 1500], jitterMs: 300, claimMs: 5000 }))` (millisecondes ; `delays` fixe aussi le nombre de relances). Aucun écran n'écrit cette clé et une valeur invalide est ignorée. `scrollarr.autoRetry` à `0` coupe les relances automatiques, comme l'interrupteur de l'écran Téléchargements.
 
+Données de test du contenu adulte (18+) : avec `ADULT=1`, les serveurs de démonstration ajoutent, à la fin de leurs bibliothèques, des séries Suwayomi signalées par le serveur (source 1005) ou par le genre *Hentai* (et une série *Ecchi*, qui n'est pas adulte) et des séries Komga avec `ageRating` 18 (et 16, qui ne l'est pas). Sans lui, les bibliothèques sont inchangées. `node dev/make-folders-fixture.mjs <dossier> --adult` ajoute un sous-dossier adulte à la maquette du service Dossiers.
+
+Raccourcir les délais de déverrouillage (tests et développement seulement) : la clé `scrollarr.dev.adult` du `localStorage`, par exemple `localStorage.setItem('scrollarr.dev.adult', JSON.stringify({ idleMs: 600, maxMs: 1500, delays: [0, 0, 3000] }))` (millisecondes : absence en arrière-plan, durée maximale, délais après un code faux). Aucun écran n'écrit cette clé et une valeur invalide est ignorée.
+
 Simuler un nouveau chapitre :
 
 ```sh

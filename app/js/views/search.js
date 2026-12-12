@@ -5,6 +5,8 @@ import { t, lang } from '../i18n.js';
 import { seriesCard } from '../components.js';
 import { back, go } from '../router.js';
 import { presetGenre } from './library.js';
+import * as lock from '../lock.js';
+import { askPin } from './adult.js';
 
 const RECENT_KEY = 'scrollarr.searches';
 const recents = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch { return []; } };
@@ -13,6 +15,11 @@ const remember = (q) => localStorage.setItem(RECENT_KEY, JSON.stringify([q, ...r
 let lastQuery = '';
 // Résultats de la dernière recherche chez les sources : gardés pour le retour depuis une fiche, sans refaire de requête chez les sites.
 let lastRemote = null;
+// Recherche 18+ demandée avant le code : le déverrouillage redessine l'écran, la nouvelle section la reprend.
+let wantAdult = null;
+// Dès que le contenu 18+ se verrouille, les résultats des sources 18+ disparaissent aussi de cette mémoire.
+const dropAdultGroups = (data) => { if (data) for (const [id, g] of data.groups) if (ss.isAdultSource(g.source)) data.groups.delete(id); };
+lock.events.addEventListener('change', () => { if (!lock.isUnlocked()) dropAdultGroups(lastRemote); });
 
 /**
  * Recherche chez les sources (collecteur qui sait chercher par titre), sous les résultats de la bibliothèque.
@@ -28,7 +35,9 @@ function remoteSection(q, isAlive) {
   const elements = new Map(); // identifiant de source -> son bloc
   let dead = false;
   let running = false;
-  let list = null; // sources connues, une fois lues
+  let list = null; // sources connues, une fois lues, hors sources 18+
+  let adultList = []; // sources 18+, jamais proposées au choix
+  if (!lock.isUnlocked()) dropAdultGroups(lastRemote);
   let data = lastRemote?.query === q ? lastRemote : null;
   const live = () => !dead && isAlive();
 
@@ -60,7 +69,7 @@ function remoteSection(q, isAlive) {
     else if (group.state === 'error') content = note(group.message, '.err');
     else if (!group.results.length) content = note(t('Aucun résultat'));
     else content = [h('ul.src-list', group.results.map((r) => item(group, r))), group.more ? note(t('D’autres résultats existent chez cette source : précisez le titre.')) : null];
-    const next = h('section.src', { 'data-source': group.source.id, 'data-state': group.state, 'aria-busy': group.state === 'run' ? 'true' : null },
+    const next = h('section.src', { 'data-adult': ss.isAdultSource(group.source) ? '1' : null, 'data-source': group.source.id, 'data-state': group.state, 'aria-busy': group.state === 'run' ? 'true' : null },
       h('h3.src-head', group.source.icon ? h('img.src-icon', { src: group.source.icon, alt: '', width: 20, height: 20, loading: 'lazy' }) : null,
         h('span', group.source.label), langOf(group.source) ? h('small.src-lang', langOf(group.source)) : null,
         group.source.nsfw ? h('small.src-lang.adult', '18+') : null),
@@ -100,11 +109,65 @@ function remoteSection(q, isAlive) {
         h('button.btn.primary', { type: 'button', disabled: running, onclick: run },
           running ? t('Recherche en cours…') : data ? t('Chercher de nouveau') : t('Chercher chez les sources de {collector}', { collector: k.label })),
         h('button.textbtn', { type: 'button', onclick: choose },
-          list ? t('Choisir les sources ({n} sur {total})', { n: chosen().length, total: list.length }) : t('Choisir les sources'))));
+          list ? t('Choisir les sources ({n} sur {total})', { n: chosen().length, total: list.length }) : t('Choisir les sources'))),
+      // Seulement pour un profil qui a un code PIN : sans code, il n'y a rien à déverrouiller.
+      lock.hasPin() ? h('div.remote-actions',
+        h('button.textbtn.adult-search', { type: 'button', disabled: running, onclick: runAdult }, t('Chercher aussi dans les sources 18+'))) : null);
   }
 
+  // Cherche dans les sources 18+ après le code PIN ; leurs résultats s'ajoutent à ceux des autres sources.
+  async function runAdult() {
+    if (running) return;
+    if (!lock.isUnlocked()) {
+      wantAdult = q;
+      if (!(await askPin())) { wantAdult = null; return; }
+      // Le déverrouillage redessine l'écran : la nouvelle section prend le relais (voir plus bas). Sans redessin, on continue ici.
+      setTimeout(() => { if (wantAdult === q && live()) { wantAdult = null; runAdultNow(); } }, 600);
+      return;
+    }
+    runAdultNow();
+  }
+
+  async function runAdultNow() {
+    if (!live() || running) return;
+    running = true;
+    paintControls();
+    if (!(await readSources())) { running = false; return paintControls(); }
+    const picked = ss.adultSelection(adultList, lang());
+    if (!picked.length) { running = false; paintControls(); return toast(t('Aucune source 18+ installée.')); }
+    if (!data) data = lastRemote = { query: q, groups: new Map() };
+    for (const s of picked) data.groups.set(s.id, { source: s, state: 'wait', results: [], more: false });
+    picked.forEach((s) => paintGroup(data.groups.get(s.id)));
+    await ss.searchEach(picked, q, (s) => api.searchSource(s.id, q), {
+      cancelled: () => !live() || !lock.isUnlocked(),
+      stopWhen: (e) => e instanceof api.OfflineError,
+      onStart: (s) => { const g = data.groups.get(s.id); if (g) { g.state = 'run'; paintGroup(g); } },
+      onSource: (s, out) => {
+        const g = data.groups.get(s.id);
+        if (!g) return;
+        if (out.ok) Object.assign(g, { state: 'done', results: out.results, more: out.more });
+        else Object.assign(g, { state: 'error', message: out.skipped ? FAILURE(new api.OfflineError()) : FAILURE(out.error) });
+        paintGroup(g);
+      },
+    });
+    running = false;
+    paintControls();
+  }
+
+  // Verrouillage : les groupes 18+ quittent l'écran sans attendre.
+  const onLock = () => {
+    if (lock.isUnlocked()) return;
+    for (const [id, el2] of [...elements]) { if (el2.dataset.adult === '1') { el2.remove(); elements.delete(id); } }
+  };
+  lock.events.addEventListener('change', onLock);
+
   async function readSources() {
-    try { list = await api.sources(); return list; }
+    try {
+      const all = await api.sources();
+      list = ss.withoutAdult(all);
+      adultList = all.filter(ss.isAdultSource);
+      return list;
+    }
     catch { toast(t('Impossible de lire la liste des sources.')); return null; }
   }
 
@@ -142,7 +205,7 @@ function remoteSection(q, isAlive) {
         const paint = () => {
           const on = new Set(chosen());
           fill(box,
-            h('p.note.sheet-note', t('Seules les sources cochées sont interrogées. Ce choix est gardé sur cet appareil. Les sources 18+ ne sont jamais cochées d’office.')),
+            h('p.note.sheet-note', t('Seules les sources cochées sont interrogées. Ce choix est gardé sur cet appareil. Les sources 18+ ne sont pas proposées ici.')),
             h('div.src-quick',
               h('button.btn.small', { type: 'button', onclick: () => { ss.forgetSelection(k.id); paint(); paintControls(); } }, t('Réinitialiser')),
               h('button.btn.small', { type: 'button', onclick: () => { ss.saveSelection(k.id, []); paint(); paintControls(); } }, t('Aucune'))),
@@ -162,6 +225,7 @@ function remoteSection(q, isAlive) {
   }
 
   paintControls();
+  if (wantAdult === q && lock.isUnlocked()) { wantAdult = null; setTimeout(runAdultNow, 0); }
   if (data) {
     // Une recherche laissée en route en quittant l'écran ne reprendra pas toute seule.
     for (const g of data.groups.values()) if (g.state === 'wait' || g.state === 'run') Object.assign(g, { state: 'error', message: t('Recherche interrompue : relancez-la.') });
@@ -171,7 +235,7 @@ function remoteSection(q, isAlive) {
   api.events.addEventListener('reachable', onNet);
   addEventListener('online', onNet);
   addEventListener('offline', onNet);
-  el.cancel = () => { dead = true; api.events.removeEventListener('reachable', onNet); removeEventListener('online', onNet); removeEventListener('offline', onNet); };
+  el.cancel = () => { dead = true; lock.events.removeEventListener('change', onLock); api.events.removeEventListener('reachable', onNet); removeEventListener('online', onNet); removeEventListener('offline', onNet); };
   return el;
 }
 

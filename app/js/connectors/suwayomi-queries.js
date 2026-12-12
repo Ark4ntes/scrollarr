@@ -1,7 +1,9 @@
 // Requêtes GraphQL envoyées à Suwayomi-Server. Regroupées ici pour être
 // partagées avec dev/check-suwayomi.mjs, qui les rejoue contre un vrai serveur.
 // Seuls des champs présents à la fois dans la version stable 2.4 et dans la
-// préversion courante sont utilisés.
+// préversion courante sont utilisés. `source { isNsfw }` (la source d'un manga est-elle signalée 18+) existe de
+// v2.0.1727 à la branche de développement (SourceType.isNsfw, MangaType.source) ; `source` peut être nul quand
+// l'extension a été retirée.
 
 const CHAPTER = `
 fragment ChapterFields on ChapterType {
@@ -13,6 +15,7 @@ const MANGA = `
 fragment MangaFields on MangaType {
   id title author artist description genre status inLibrary inLibraryAt
   unreadCount downloadCount
+  source { isNsfw }
   chapters { totalCount }
   categories { nodes { id } }
   latestFetchedChapter { fetchedAt }

@@ -20,11 +20,26 @@ export function defaultSelection(sources, lang) {
   return (mine.length ? mine : safe).map((s) => s.id);
 }
 
+/** Sources 18+ signalées par le serveur : ni proposées au choix, ni cherchées, sauf demande explicite après le code PIN. */
+export const isAdultSource = (s) => s.nsfw === true;
+export const withoutAdult = (sources) => sources.filter((s) => !isAdultSource(s));
+
+/**
+ * Sources 18+ à interroger quand l'utilisateur le demande : celles dans la langue de l'interface ou multilingues,
+ * sinon toutes (même repli que la sélection par défaut).
+ */
+export function adultSelection(sources, lang) {
+  const adults = sources.filter(isAdultSource);
+  const mine = adults.filter((s) => MULTI.includes(String(s.language).toLowerCase()) || nameOf(s.language) === nameOf(lang));
+  return mine.length ? mine : adults;
+}
+
 /** Identifiants à interroger : le choix mémorisé (restreint aux sources qui existent encore), sinon la sélection par défaut. */
 export function selectedIds(sources, saved, lang) {
   if (!Array.isArray(saved)) return defaultSelection(sources, lang);
   const have = new Set(saved);
-  return sources.filter((s) => have.has(s.id)).map((s) => s.id);
+  // Un choix mémorisé qui contiendrait une source devenue 18+ ne la fait pas chercher : l'accès passe par le code PIN.
+  return sources.filter((s) => have.has(s.id) && !isAdultSource(s)).map((s) => s.id);
 }
 
 /** Choix mémorisé pour ce collecteur, ou null si l'utilisateur n'a rien choisi. */

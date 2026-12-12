@@ -10,6 +10,7 @@
 import * as api from './api.js';
 import { t } from './i18n.js';
 import { mergeSeries, mergeIdx, mergeProfiles, compareStamp, deviceId } from './sync.js';
+import { cleanPin } from './adult.js';
 
 const LIST_KEY = 'scrollarr.profiles';
 const ACTIVE_KEY = 'scrollarr.profile';
@@ -30,6 +31,11 @@ let profiles = entries.filter((p) => !p.del);
 let activeId = localStorage.getItem(ACTIVE_KEY) || MAIN;
 
 export const list = () => profiles;
+/**
+ * Enregistrement du code PIN d'un profil (empreinte salée, voir adult.js), ou null s'il n'en a pas. Il vit dans la liste
+ * partagée des profils : le code vaut sur tous les appareils de ce profil.
+ */
+export const pinOf = (p = active()) => (p ? cleanPin(p.pin) : null);
 /** Nom à montrer : le nom par défaut du profil principal est traduit, tout nom choisi par l'utilisateur est montré tel quel. */
 export const displayName = (p) => (p.id === MAIN && p.name === MAIN_NAME ? t('Principal') : p.name);
 export const active = () => profiles.find((p) => p.id === activeId) || profiles[0];
@@ -61,7 +67,8 @@ async function syncList({ write }) {
   localStorage.setItem(LIST_MIRROR, JSON.stringify(entries));
   const text = JSON.stringify(entries);
   // Les serveurs en retard sont remis à niveau, sauf tant qu'il n'existe que le profil principal.
-  const stale = entries.length > 1 && Object.values(remote).some((docs) => docs[LIST_KEY] !== text);
+  // Un code PIN défini sur le seul profil principal compte aussi : il doit arriver sur les serveurs, même sans autre profil.
+  const stale = (entries.length > 1 || entries.some((p) => p.pin !== undefined)) && Object.values(remote).some((docs) => docs[LIST_KEY] !== text);
   if (write || stale) await api.setClientSetting(LIST_KEY, text);
 }
 
@@ -81,6 +88,16 @@ export async function rename(id, name) {
   setEntries(entries.map((p) => (p.id === id ? stamped(p, { name: name.trim().slice(0, 30) }) : p)));
   localStorage.setItem(LIST_MIRROR, JSON.stringify(entries));
   await syncList({ write: true });
+}
+/**
+ * Pose, remplace (`record`) ou retire (null) le code PIN d'un profil. Sans serveur qui sache ranger (installation « Dossiers »
+ * seule), il reste sur cet appareil ; sinon l'écriture échoue si les serveurs ne répondent pas (le changement local reste, il sera
+ * renvoyé au prochain échange).
+ */
+export async function setPin(id, record) {
+  setEntries(entries.map((p) => (p.id === id ? stamped(p, { pin: record || null }) : p)));
+  localStorage.setItem(LIST_MIRROR, JSON.stringify(entries));
+  if (api.hasStore()) await syncList({ write: true });
 }
 /** Supprime un profil secondaire et tout son historique. */
 export async function remove(id) {

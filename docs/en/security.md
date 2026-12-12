@@ -89,6 +89,43 @@ The policy means the page loads nothing from other sites (no external image, scr
 
 Scrollarr does not send `Strict-Transport-Security`: HTTPS is done by your reverse proxy, which is where to turn it on.
 
+## 18+ content and the PIN
+
+Scrollarr can hide the adult series of your servers behind a **PIN per profile**. Read this first: it is a **privacy curtain**, not access control.
+
+- It keeps adult series off the screens of the app (library, home, search, subscriptions, downloads, notifications) until the profile's PIN is entered, so that a screen glanced at over your shoulder, or a child's profile, does not show them.
+- It does **not** protect the files. Anyone who can reach your servers directly (Suwayomi, Komga, the folders service), who has the shared password, or who can open the browser's developer tools can still see everything. Cover images already cached by the service worker stay in the browser until the cache is cleared.
+- Really separating people needs **accounts on the server**, for example one Komga account per person with its own library restrictions. Scrollarr does not replace that.
+
+**How a series is classified**, in this order (the first rule that applies wins):
+
+1. A decision of yours: *Mark as adult content* or *This is not adult content* in the menu of the series page (only offered while unlocked). Stored once per installation, in the servers' key-value store (key `scrollarr.adult`), or on the device when no server has one.
+2. The server's own signal: Suwayomi `source { isNsfw }` of the series' source; Komga `metadata.ageRating` of 18 or more; for Folders, a series under the adult sub-folder (see [the folders service](../../folders/README.md)). A Suwayomi series whose source has been removed carries no signal.
+3. Its genres, against a list (default: Adult, Hentai, Smut, Pornographic, 18+; exact names, case ignored; *Ecchi* and *Mature* are not in it). The list is shared by the installation and edited in *Settings > 18+ content*, after the PIN.
+
+**What is stored.** The PIN is never stored or logged. The profile keeps a record `pin` in the shared profile list (key `scrollarr.profiles`): PBKDF2-SHA256, 600,000 iterations, a 16-byte random salt per profile, a 256-bit result. The same PIN therefore works on every device of the profile. The PIN is 4 to 8 digits, which means that **someone who can read that record can find the PIN by trying every combination** (the iterations only slow that down). WebCrypto needs HTTPS (or `localhost`): over plain HTTP no PIN can be set or checked.
+
+**Unlocking.** The unlocked state lives in the memory of the page only: a reload, or a new device, is locked. It ends when the app stays in the background longer than a delay (default 5 minutes), when the profile changes, when you press the lock button (visible at the bottom left while unlocked), or after the maximum duration (default 1 hour). Both durations are settings of the device. Wrong PINs are slowed down per device and per profile (none for the first two, then 5 s, 15 s, 30 s, 1 min, 5 min, 15 min); clearing the browser's data resets that counter, so it is a brake, not a lock. A profile without a PIN cannot unlock anything: use that for a child's profile.
+
+**What is hidden while locked.** Series in the library, its genre list and counters, the home rows, search results, the subscriptions list, the downloads list and the tasks of adult series, the next and previous chapter (never an adult one), the sources marked 18+ in the source search, and the series pushed to the notifier: the app only sends it the non-adult series you follow. A direct link to an adult series or chapter shows a neutral screen with an unlock button, without title or cover. Downloaded chapters stay on the device, hidden.
+
+### Forgotten PIN
+
+There is no hidden way back in and no reset in the app. Whoever can write to your servers' settings store can clear the PIN:
+
+1. Read the value of the key `scrollarr.profiles` (Suwayomi: the global meta of that name, for example through the GraphQL `metas` query; Komga: the user's client settings).
+2. In the JSON list, find the profile, set `"pin": null` and give it a `rev` higher than the current one (add 1000), then write the value back to **every** server that holds the key.
+3. Reload Scrollarr on your devices. The profile has no PIN any more; set a new one in *Settings > 18+ content*.
+
+Until you do, adult series stay hidden: nothing can be shown without the PIN.
+
+### Limits
+
+- Thumbnails are cached by the service worker and the API answers in IndexedDB: adult covers and titles may stay in the browser after locking.
+- The names of the adult series are in the shared settings documents (decisions) and, for the manual ones, in the browser's `localStorage` on each device.
+- An installation that already holds adult series loses them from view until a PIN is set (hidden by default).
+- Renaming a profile and changing its PIN at the same time on two devices keeps one of the two (the whole profile entry is last writer wins).
+
 ## What the app stores in the browser
 
 | Where | What |

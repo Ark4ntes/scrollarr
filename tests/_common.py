@@ -63,11 +63,11 @@ def _wait_port(p, port, what):
 _tmpdirs = []
 
 
-def folders_fixture(page='360x540'):
+def folders_fixture(page='360x540', adult=False):
     """Generated library for the folders service (nothing binary in the repository). Returns the fixture root."""
     root = tempfile.mkdtemp(prefix='scrollarr-folders-')
     _tmpdirs.append(root)
-    subprocess.run(['node', 'dev/make-folders-fixture.mjs', root, '--page', page], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(['node', 'dev/make-folders-fixture.mjs', root, '--page', page] + (['--adult'] if adult else []), cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     return root
 
 

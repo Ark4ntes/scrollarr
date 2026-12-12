@@ -101,7 +101,7 @@ A reader is a module in `app/js/connectors/readers/` with a function `create({ b
 | `session()`, `login(user, password)`, `logout()` | Session. `session()` throws `AuthError` when sign-in is required. |
 | `libraries()`, `genres()` | Filters of the library. |
 | `seriesList({ libraryId, genre, readStatus, search, sort, page, size })` | Returns `{ content, last }`. |
-| `seriesNew(n)`, `seriesUpdated(n)`, `series(id)`, `seriesBooks(id)` | Series, and chapters in reading order. |
+| `seriesNew(n)`, `seriesUpdated(n)`, `series(id)`, `seriesBooks(id)` | Series, and chapters in reading order. A series may carry the optional boolean `adultSignal`: `true` when the **server itself** flags it as adult (Suwayomi `source { isNsfw }`, Komga `metadata.ageRating` of 18 or more, Folders: under the adult sub-folder). The reader only reports that raw signal; the facade decides what is adult, together with the user's decisions and the genre list ([Security](security.md#18-content-and-the-pin)). Absent means "no signal", not "safe". |
 | `booksLatest(n)`, `booksOnDeck(n)`, `booksInProgress(n)`, `booksRecentlyRead(n)` | Rows of the home screen and of *My list*. |
 | `book(id)`, `bookPages(id)`, `nextBook(id)`, `previousBook(id)` | `bookPages` returns `[{ number, url, mediaType, width?, height?, fallbackUrl? }]`. |
 | `seriesThumb(id)`, `bookThumb(id)` | Cover URLs. They must be same-origin paths. |

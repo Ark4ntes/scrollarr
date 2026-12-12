@@ -75,12 +75,24 @@ export function createSuwayomiMock({ rng, coverSvg, pageSvg, send, svg, readBody
     return ch;
   }
 
-  seed.forEach(([title, count, genre, status, author, hue, tall, cats], i) => {
+  // ADULT=1 : jeu d'essai du contenu 18+ (SAFE-001), ajouté à la fin pour ne changer aucun numéro existant.
+  //   Nuit Sans Étoiles  source 1005 (signalée adulte par le serveur)
+  //   Lune Éphémère      genre « Hentai », source ordinaire
+  //   Rivage Pâle        genre « Ecchi », source ordinaire : pas adulte par défaut
+  if (process.env.ADULT === '1') {
+    seed.push(
+      ['Nuit Sans Étoiles', 6, ['Drame'], 'ONGOING', 'Ino Satomi', 20, false, [1], '1005'],
+      ['Lune Éphémère', 5, ['Hentai', 'Romance'], 'ONGOING', 'Ino Satomi', 310, false, [1], '1001'],
+      ['Rivage Pâle', 5, ['Ecchi', 'Comédie'], 'ONGOING', 'Ino Satomi', 170, false, [1], '1001'],
+    );
+  }
+
+  seed.forEach(([title, count, genre, status, author, hue, tall, cats, sourceId], i) => {
     const m = {
       id: i + 1, title, author, artist: author, description: `${title} — série de démonstration servie par le faux Suwayomi.`,
       genre, status, inLibrary: true, inLibraryAt: now() - (120 - i * 9) * DAY, categoryIds: cats, tall,
       // Champs lus par les générateurs d'images partagés avec le faux Komga.
-      _hue: hue, metadata: { title },
+      _hue: hue, metadata: { title }, _source: sourceId,
     };
     mangas.push(m);
     // Les deux tiers des chapitres sont déjà téléchargés sur le « serveur ».
@@ -158,6 +170,8 @@ export function createSuwayomiMock({ rng, coverSvg, pageSvg, send, svg, readBody
     return {
       id: m.id, title: m.title, author: m.author, artist: m.artist, description: m.description, genre: m.genre, status: m.status,
       inLibrary: m.inLibrary, inLibraryAt: S(m.inLibraryAt),
+      // Comme le vrai serveur : la source du manga et son drapeau 18+ (nul si l'extension a disparu).
+      source: m._source ? { isNsfw: sources.find((x) => x.id === m._source)?.isNsfw === true } : { isNsfw: false },
       unreadCount: list.filter((c) => !c.isRead).length, downloadCount: list.filter((c) => c.isDownloaded).length,
       chapters: { totalCount: list.length },
       categories: { nodes: m.categoryIds.map((id) => ({ id })) },

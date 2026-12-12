@@ -39,6 +39,10 @@ Example: `SERVERS=suwayomi SUWA_AUTH=ui node dev/mock-servers.mjs`.
 
 Shorten the automatic retry delays (tests and development only): the key `scrollarr.dev.retry` of the browser's `localStorage`, set from the console or by the test before the page loads, replaces the delays 1 min, 5 min, 30 min, for example `localStorage.setItem('scrollarr.dev.retry', JSON.stringify({ delays: [1500, 1500, 1500], jitterMs: 300, claimMs: 5000 }))` (milliseconds; `delays` sets the number of retries). No screen writes this key and an invalid value is ignored. `scrollarr.autoRetry` set to `0` turns the automatic retries off, like the switch on the Downloads screen.
 
+Adult (18+) test data: with `ADULT=1` the demo servers add, at the end of their libraries, Suwayomi series flagged by the server (source 1005) or by the genre *Hentai* (plus *Ecchi*, which is not adult) and Komga series with `ageRating` 18 (and 16, which is not). Without it the libraries are unchanged. `node dev/make-folders-fixture.mjs <dir> --adult` adds an adult sub-folder to the folders fixture.
+
+Shorten the unlock delays (tests and development only): the key `scrollarr.dev.adult` of `localStorage`, for example `localStorage.setItem('scrollarr.dev.adult', JSON.stringify({ idleMs: 600, maxMs: 1500, delays: [0, 0, 3000] }))` (milliseconds: absence in the background, maximum duration, delays after wrong PINs). No screen writes this key and an invalid value is ignored.
+
 Simulate a new chapter:
 
 ```sh

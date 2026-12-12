@@ -122,6 +122,7 @@ Pour développer l'application, `docker-compose.dev.yml` monte `app/` et le mod�
 | Progression du profil **principal** | Dans Suwayomi ou Komga, comme leur propre historique de lecture. Avec le seul service Dossiers, dans `data/folders/progress/main/`. |
 | Liste des profils, abonnements, progression des autres profils | Dans le stockage clé-valeur de chaque serveur actif qui en a un (entrées « meta » de Suwayomi, « client settings » de Komga), sous des clés commençant par `scrollarr.`. Le service Dossiers n'en a pas. |
 | Progression d'un autre profil sur une série *Dossiers* | Dans `data/folders/progress/<identifiant du profil>/`. |
+| Contenu adulte (18+) : l'enregistrement du code PIN du profil (empreinte seulement), les décisions et la liste des genres | Le même stockage clé-valeur : `pin` dans la liste des profils (`scrollarr.profiles`), le reste dans le document `scrollarr.adult`. Voir [Sécurité](security.md#contenu-18-et-code-pin). |
 | Historique partagé des téléchargements terminés | Le même stockage clé-valeur, en un seul document pour toute l'installation. |
 | Clés et abonnements push | `data/notifier/` |
 | Thème, langue, réglages du lecteur, serveurs activés, profil ouvert sur l'appareil, copie des abonnements | Le navigateur de chaque appareil (`localStorage`). |
