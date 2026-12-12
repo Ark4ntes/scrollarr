@@ -25,6 +25,21 @@ Les formes d'URL sont celles que reconnaissent déjà les expressions de `app/sw
 
 **Couverture.** `cover.jpg`, `.jpeg`, `.png` ou `.webp` à la racine du dossier de la série (le premier dans l'ordre naturel s'il y en a plusieurs) ; sinon la première page du premier chapitre. Rien n'est redimensionné : le poids est celui de l'image d'origine (à mesurer, procédure `docs/qa/READ-002-B4-essais-nas.md`). Un `cover.*` qui n'est pas une image donne 415 : il n'y a pas de repli.
 
+## Sous-dossier adulte
+
+Le service reconnaît un sous-dossier **adulte** à la racine de chaque bibliothèque (donc à côté des séries, par exemple `/libraries/Scans/_adulte/`). Ses enfants directs, dossiers et archives, sont des séries comme les autres, avec `adult: true` dans leur objet (`GET /api/v1/series`, `GET /api/v1/series/{sid}`). Le sous-dossier lui-même n'est pas une série. L'application masque ces séries derrière le code PIN du profil (`docs/fr/security.md`) ; le service, lui, ne filtre rien et ne connaît pas de PIN : il sert tout à qui a une session.
+
+| Point | Règle |
+| --- | --- |
+| Noms reconnus | `_adulte`, `_adult`, `_18+`, `_18plus`, sans tenir compte de la casse (Unicode NFC, espaces de bord retirés). Tous commencent par `_` : un titre de série ordinaire ne s'appelle pas ainsi, et l'identifiant d'une série existante ne peut donc pas changer. |
+| `FOLDERS_ADULT_DIR` | Un seul nom (sans `/` ni `\`, sans point en tête, 100 caractères au plus) qui **remplace** les noms ci-dessus : le dossier `_adulte` redevient alors une série ordinaire. Vide : les noms par défaut. |
+| Où | À la racine d'une bibliothèque seulement. Un dossier de ce nom dans une série est un dossier de chapitres ordinaire ; dans le sous-dossier adulte, c'est une série (de nom `_adulte`). |
+| Plusieurs | `_adulte` et `_18+` dans la même bibliothèque : les deux sont des sous-dossiers adultes. |
+| Identifiants | Calculés comme pour toute série à partir du chemin relatif à la bibliothèque, sous-dossier compris (`_adulte/Titre`). Les autres séries gardent exactement leur identifiant. Déplacer une série dans ce sous-dossier, ou l'en sortir, change son identifiant (comme tout renommage) : progression et abonnement repartent de zéro, et une décision manuelle de l'application devient orpheline. |
+| Contenu | Dossiers (images ou chapitres), archives CBZ/ZIP : comme à la racine. Les noms ignorés (`.x`, `@eaDir`…) sont sautés, les images en vrac et autres fichiers sont ignorés, un lien symbolique n'est jamais suivi (avertissement `symlink`, entrée « `_adulte/nom` »). Un dossier sans chapitre donne l'avertissement `no-chapters` comme à la racine. |
+| Vide | Un sous-dossier adulte vide ne donne ni série ni avertissement. |
+| Illisible | Avertissement `unreadable` sur le sous-dossier ; le reste de la bibliothèque reste servi. |
+
 ## Progression (§4.4, §4.6)
 
 Modèle : un enregistrement par (profil, série, chapitre) : `{ page, completed, date, pages }`. Le profil est un identifiant opaque, celui que l'application donne au profil secondaire et que le connecteur joint à chaque requête de progression (`?profile=`, 1 à 32 lettres ou chiffres, `main` par défaut) : le service ne connaît ni les noms ni la liste des profils (50 profils distincts au plus). Les écritures exigent les mêmes garde-fous que toute requête non `GET` (`X-Requested-With`, `Content-Type: application/json`, `Origin`), corps de 64 Kio au plus ; en mode `password` toutes ces routes exigent la session.

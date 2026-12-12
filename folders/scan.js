@@ -4,7 +4,7 @@
 // bruts du système de fichiers ; ils ne quittent pas le service (voir ids.js).
 import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
-import { isIgnoredName, isImageName, isArchiveName, isCoverName, displayName, stripExtension, compareNames } from './naming.js';
+import { isIgnoredName, isImageName, isArchiveName, isCoverName, displayName, stripExtension, compareNames, isAdultDirName, DEFAULT_ADULT_DIRS } from './naming.js';
 
 export const MAX_DEPTH = 3;
 
@@ -25,17 +25,37 @@ export async function mapLimit(items, limit, fn) {
  * Séries candidates d'une bibliothèque : sous-dossiers directs et archives à la
  * racine (série d'un seul chapitre). Une seule lecture de répertoire, plus un
  * lstat par entrée. Lève l'erreur du système si la racine est illisible.
+ *
+ * Un sous-dossier dont le nom est dans `adultDirs` (voir naming.js) n'est pas une série : ses enfants directs
+ * (dossiers et archives, comme à la racine) le sont, marqués `adult`. Le chemin `rel` d'une telle série garde le
+ * sous-dossier (« _adulte/Titre »), si bien que l'identifiant des autres séries ne change pas. Seule la racine est
+ * regardée : un sous-dossier de ce nom dans une série est un dossier ordinaire.
  */
-export async function listRoot(root) {
+export async function listRoot(root, adultDirs = DEFAULT_ADULT_DIRS) {
   const warnings = [];
   const entries = await fs.readdir(root, { withFileTypes: true });
   const found = [];
+  const adultDirsFound = [];
   for (const e of entries) {
     if (isIgnoredName(e.name)) continue;
     if (badName(e.name)) { warnings.push({ code: 'invalid-name', entry: displayName(e.name) }); continue; }
     if (e.isSymbolicLink()) { warnings.push({ code: 'symlink', entry: displayName(e.name) }); continue; }
+    if (e.isDirectory() && isAdultDirName(e.name, adultDirs)) { adultDirsFound.push(e.name); continue; }
     if (e.isDirectory()) found.push({ rel: e.name, kind: 'dir', title: displayName(e.name) });
     else if (e.isFile() && isArchiveName(e.name)) found.push({ rel: e.name, kind: 'archive', title: displayName(stripExtension(e.name)) });
+  }
+  for (const dir of adultDirsFound) {
+    let inner;
+    try { inner = await fs.readdir(join(root, dir), { withFileTypes: true }); } catch { warnings.push({ code: 'unreadable', entry: displayName(dir) }); continue; }
+    for (const e of inner) {
+      const shown = `${displayName(dir)}/${displayName(e.name)}`;
+      if (isIgnoredName(e.name)) continue;
+      if (badName(e.name)) { warnings.push({ code: 'invalid-name', entry: shown }); continue; }
+      if (e.isSymbolicLink()) { warnings.push({ code: 'symlink', entry: shown }); continue; }
+      const rel = `${dir}/${e.name}`;
+      if (e.isDirectory()) found.push({ rel, kind: 'dir', title: displayName(e.name), adult: true });
+      else if (e.isFile() && isArchiveName(e.name)) found.push({ rel, kind: 'archive', title: displayName(stripExtension(e.name)), adult: true });
+    }
   }
   await mapLimit(found, 16, async (f) => {
     try { Object.assign(f, times(await fs.lstat(join(root, f.rel)))); } catch { f.gone = true; }

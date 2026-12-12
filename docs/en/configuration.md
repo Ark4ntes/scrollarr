@@ -65,6 +65,7 @@ The next ones are read by the service but `docker-compose.yml` does not pass the
 | `FOLDERS_PROGRESS_FLUSH_SECONDS` | `3` | 0 to 60 | At most one write per progress file in this interval. `0` writes at once. A hard kill can lose the last few seconds. |
 | `FOLDERS_LIBRARIES_DIR` | `/libraries` | a folder | Where the libraries are mounted in the container. Each direct sub-folder is one library. |
 | `FOLDERS_DATA_DIR` | `/data` | a folder | Where it keeps its data. Compose mounts `./data/folders` there. |
+| `FOLDERS_ADULT_DIR` | `_adulte`, `_adult`, `_18+`, `_18plus` | a folder name | Name of the adult sub-folder at the root of each library (see `folders/README.md`). A value replaces the default names. Case is ignored. No `/` or `\`, no leading dot. |
 
 Numbers must be whole numbers inside the range, otherwise the service does not start.
 

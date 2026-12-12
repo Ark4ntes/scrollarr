@@ -65,6 +65,7 @@ Les suivantes sont lues par le service, mais `docker-compose.yml` ne les transme
 | `FOLDERS_PROGRESS_FLUSH_SECONDS` | `3` | 0 à 60 | Au plus une écriture par fichier de progression dans cet intervalle. `0` : écriture immédiate. Un arrêt brutal peut faire perdre les dernières secondes. |
 | `FOLDERS_LIBRARIES_DIR` | `/libraries` | un dossier | Où les bibliothèques sont montées dans le conteneur. Chaque sous-dossier direct est une bibliothèque. |
 | `FOLDERS_DATA_DIR` | `/data` | un dossier | Où le service garde ses données. Compose y monte `./data/folders`. |
+| `FOLDERS_ADULT_DIR` | `_adulte`, `_adult`, `_18+`, `_18plus` | un nom de dossier | Nom du sous-dossier adulte à la racine de chaque bibliothèque (voir `folders/README.md`). Une valeur remplace les noms par défaut. La casse est ignorée. Ni `/` ni `\`, pas de point en tête. |
 
 Les nombres doivent être entiers et dans l'intervalle, sinon le service ne démarre pas.
 

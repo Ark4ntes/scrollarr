@@ -40,6 +40,8 @@ jobs:
         run: node tests/unit_store.mjs
       - name: Manual series decisions (unit)
         run: node tests/unit_matching.mjs
+      - name: Adult content rules, PIN and unlock (unit)
+        run: node tests/unit_adult.mjs
       - name: Service worker push handlers (unit)
         run: node tests/unit_sw_push.mjs
       - name: Security headers (nginx)
@@ -155,6 +157,9 @@ jobs:
         if: ${{ !cancelled() }}
       - name: Folders structure over HTTP (integration)
         run: node tests/integration_folders.mjs
+        if: ${{ !cancelled() }}
+      - name: Folders adult sub-folder (integration)
+        run: node tests/integration_folders_adult.mjs
         if: ${{ !cancelled() }}
       - name: Folders archives and image types (unit)
         run: node tests/unit_folders_archive.mjs

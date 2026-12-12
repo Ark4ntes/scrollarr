@@ -1,7 +1,7 @@
 // Génère une bibliothèque d'essai pour le service folders (READ-002 §4.11) :
 // petites images PNG et archives ZIP produites ici, aucun fichier binaire dans le dépôt.
 //
-//   node dev/make-folders-fixture.mjs <dossier> [--bulk N] [--page LARGEURxHAUTEUR]
+//   node dev/make-folders-fixture.mjs <dossier> [--bulk N] [--page LARGEURxHAUTEUR] [--adult]
 //
 // Résultat : <dossier>/libraries/{Scans,Autre}/… et <dossier>/outside/ (cible des
 // liens symboliques sortants). Lancer ensuite :
@@ -87,7 +87,12 @@ export function zip(files, options) {
 }
 
 /** `page` : [largeur, hauteur] des images (1×1 par défaut ; les tests de navigateur en demandent de plus grandes). */
-export function makeFixture(out, { bulk = 0, page = [1, 1] } = {}) {
+/**
+ * `adult` : ajoute le sous-dossier adulte à la bibliothèque « Scans » (« _adulte », voir folders/naming.js) avec trois
+ * séries : un dossier de chapitres, un dossier d'images et une archive seule. Absent par défaut : les autres suites
+ * comptent les séries de la bibliothèque d'essai.
+ */
+export function makeFixture(out, { bulk = 0, page = [1, 1], adult = false } = {}) {
   const root = resolve(out);
   const lib = join(root, 'libraries');
   const put = (rel, data) => { const f = join(lib, rel); mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(f, data); };
@@ -119,6 +124,12 @@ export function makeFixture(out, { bulk = 0, page = [1, 1] } = {}) {
   put('Scans/Eta Archive Vide/Chapitre 1.cbz', Buffer.alloc(0));
   // Deuxième bibliothèque.
   cbz('Autre/Omega/Chapitre 1.cbz');
+  if (adult) {
+    cbz('Scans/_adulte/Nuit Rouge/Chapitre 1.cbz'); cbz('Scans/_adulte/Nuit Rouge/Chapitre 2.cbz');
+    put('Scans/_adulte/Nuit Rouge/cover.png', png(200, 20, 90, ...page));
+    pages('Scans/_adulte/Boudoir Noir/Chapitre 1', 3);
+    cbz('Scans/_adulte/Solo Nocturne.cbz');
+  }
 
   // Liens symboliques : jamais suivis. Leur cible est hors de la bibliothèque.
   const outside = join(root, 'outside');
@@ -136,9 +147,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const bulkAt = args.indexOf('--bulk');
   const bulk = bulkAt >= 0 ? Number(args.splice(bulkAt, 2)[1]) : 0;
+  const adultAt = args.indexOf('--adult');
+  const adult = adultAt >= 0 && !!args.splice(adultAt, 1);
   const pageAt = args.indexOf('--page');
   const page = pageAt >= 0 ? args.splice(pageAt, 2)[1].split('x').map(Number) : [1, 1];
-  if (!args[0]) { console.error('Usage : node dev/make-folders-fixture.mjs <dossier> [--bulk N] [--page LARGEURxHAUTEUR]'); process.exit(1); }
-  const f = makeFixture(args[0], { bulk, page });
+  if (!args[0]) { console.error('Usage : node dev/make-folders-fixture.mjs <dossier> [--bulk N] [--page LARGEURxHAUTEUR] [--adult]'); process.exit(1); }
+  const f = makeFixture(args[0], { bulk, page, adult });
   console.log(`Bibliothèque d'essai créée : ${f.libraries}`);
 }

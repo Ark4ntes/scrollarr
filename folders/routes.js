@@ -29,6 +29,7 @@ const seriesDto = (s, lib, recs) => {
     id: s.id, libraryId: lib.id, name: s.title, created: iso(s.created), lastModified: iso(s.lastModified),
     booksCount: s.chapters.length, booksReadCount: read, booksInProgressCount: started, booksUnreadCount: s.chapters.length - read - started,
     metadata: { title: s.title, titleSort: stripLabels(s.title) },
+    ...(s.adult ? { adult: true } : {}), // série rangée dans le sous-dossier adulte de la bibliothèque (naming.js)
   };
 };
 // Un chapitre-archive ne connaît son nombre de pages qu'après sa première ouverture : celui qui a été enregistré
