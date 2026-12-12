@@ -101,6 +101,9 @@ jobs:
         run: python tests/e2e_matching.py
       - name: E2E adult content behind a PIN (two servers, notifier, folders service)
         if: ${{ !cancelled() }}
+        # Its notifier part needs notifications allowed: the default headless shell always refuses them.
+        env:
+          CHROMIUM_CHANNEL: chromium
         run: python tests/e2e_adult.py
       - name: E2E shared task history (two devices)
         if: ${{ !cancelled() }}
