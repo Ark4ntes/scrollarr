@@ -7,6 +7,7 @@
 //   Identifiants : demo / demo
 //   SOURCE_SLOW_MS=2500              délai de la source lente (voir « Sources » plus bas)
 //   POST /suwayomi/__mock/add-chapter?manga=<id>   simule l'arrivée d'un chapitre
+//   POST /suwayomi/__mock/revoke-sessions   le serveur « oublie » les jetons de renouvellement (comme après une mise à jour avec comptes)
 //   GET  /suwayomi/__mock/requests   opérations GraphQL reçues, dans l'ordre (pour vérifier qu'aucune recherche n'est partie seule)
 
 export function createSuwayomiMock({ rng, coverSvg, pageSvg, send, svg, readBody, cookie }) {
@@ -284,7 +285,7 @@ export function createSuwayomiMock({ rng, coverSvg, pageSvg, send, svg, readBody
       return { login: { accessToken: makeToken(TTL), refreshToken } };
     },
     Refresh: ({ token }) => {
-      if (!refreshTokens.has(token) || !tokenValid(token)) fail('Unauthorized');
+      if (!refreshTokens.has(token) || !tokenValid(token)) fail("The Token's Signature resulted invalid when verified using the Algorithm: HmacSHA256");
       return { refreshToken: { accessToken: makeToken(TTL) } };
     },
   };
@@ -302,6 +303,7 @@ export function createSuwayomiMock({ rng, coverSvg, pageSvg, send, svg, readBody
   const requests = [];
   return async function handle(req, res, path, q) {
     if (path === '/__mock/requests') return send(res, 200, requests);
+    if (path === '/__mock/revoke-sessions' && req.method === 'POST') { refreshTokens.clear(); return send(res, 200, { ok: true }); }
     if (path === '/__mock/add-chapter' && req.method === 'POST') {
       const m = mangas.find((x) => x.id === Number(q.get('manga'))) || mangas[0];
       const n = chapters.filter((c) => c.mangaId === m.id).length + 1;

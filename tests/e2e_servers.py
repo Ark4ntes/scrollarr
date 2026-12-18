@@ -125,6 +125,12 @@ def scenario(b):
         pg.reload(); pg.wait_for_selector('.grid .card', timeout=8000); check(f'C {mode}: session survives reload', True)
         pg.goto(B+'/#/more'); pg.wait_for_selector('.server-row'); pg.click('text=Se déconnecter'); pg.wait_for_selector('.login-form', timeout=8000)
         check(f'C {mode}: sign out returns to login', True)
+        if mode=='ui':
+            # Le serveur ne reconnaît plus le jeton de renouvellement (mise à jour avec comptes) : retour à l'écran de connexion, sans passer par « Se déconnecter ».
+            pg.fill('input[name=username]','demo'); pg.fill('input[name=password]','demo'); pg.click('button[type=submit]'); pg.wait_for_selector('.hero', timeout=8000)
+            pg.evaluate("fetch('/suwayomi/__mock/revoke-sessions',{method:'POST'})"); pg.wait_for_timeout(8000)
+            pg.goto(B+'/#/library'); pg.wait_for_selector('.login-form', timeout=8000)
+            check('C ui: refused refresh token sends back to login', pg.evaluate("localStorage.getItem('scrollarr.suwayomi.refresh')") is None)
         check(f'C {mode}: no page errors', not errs, errs); ctx.close(); stop(srv)
 
     # ── D. Komga seul (non-régression) ──
