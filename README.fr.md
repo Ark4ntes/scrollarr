@@ -105,12 +105,12 @@ Voir aussi : [SECURITY.md](SECURITY.md) (signaler une faille), [CONTRIBUTING.md]
 
 ## Versions de serveurs prises en charge
 
-Dernière revue : 12/12/2026. Une revue hebdomadaire compare chaque nouvelle version des serveurs aux appels que fait Scrollarr (voir [docs/COMPAT-WATCH.md](docs/COMPAT-WATCH.md)). « Revue » signifie que les notes de version et les sources du serveur ont été confrontées aux appels de Scrollarr ; « utilisée » signifie que l'auteur la fait tourner.
+Dernière revue : 18/12/2026. Une revue hebdomadaire compare chaque nouvelle version des serveurs aux appels que fait Scrollarr (voir [docs/COMPAT-WATCH.md](docs/COMPAT-WATCH.md)). « Revue » signifie que les notes de version et les sources du serveur ont été confrontées aux appels de Scrollarr ; « utilisée » signifie que l'auteur la fait tourner.
 
 | Serveur | Revue, aucune régression trouvée | Utilisée par l'auteur | Appels vérifiés |
 | --- | --- | --- | --- |
 | Suwayomi-Server | de la v2.0.1727 à la v2.4.2373 | 2.3 | opérations GraphQL de `app/js/connectors/suwayomi-queries.js`, routes des couvertures et des pages |
-| Komga | jusqu'à la 1.29.2 | oui | points d'accès REST `/api/v1` et `/api/v2/users/me` de `app/js/connectors/readers/komga.js` |
+| Komga | jusqu'à la 1.30.3 | oui | points d'accès REST `/api/v1` et `/api/v2/users/me` de `app/js/connectors/readers/komga.js` |
 
 Hors de ce tableau : les versions publiées après la date ci-dessus et les préversions. La branche de développement de Suwayomi (non publiée : comptes utilisateurs, « basic auth » déprécié, anciennes routes REST retirées) a aussi été lue : rien de ce qu'appelle Scrollarr n'est retiré, les changements annoncés sont planifiés dans [docs/COMPAT-WATCH.md](docs/COMPAT-WATCH.md). La vérification est une lecture des sources, pas une exécution contre un vrai serveur plus récent que le 2.3.
 
