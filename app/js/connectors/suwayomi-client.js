@@ -2,7 +2,7 @@
 // jeton et envoi des requêtes. Le lecteur (readers/suwayomi.js) et le
 // collecteur (collectors/suwayomi.js) parlent au même serveur : ils partagent
 // ce client, donc la même session.
-import { send, cached, unauthorized, AuthError, ApiError } from '../net.js';
+import { send, cached, unauthorized, AuthError, ApiError, OfflineError } from '../net.js';
 import { Q } from './suwayomi-queries.js';
 
 export const TOKEN_COOKIE = 'suwayomi-server-token';   // lu directement par Suwayomi (mode « UI login »)
@@ -51,7 +51,18 @@ function create(base) {
       if (!token) throw new AuthError('Non connecté');
       // Un jeton expiré envoyé en cookie pourrait faire rejeter la demande de renouvellement elle-même.
       setCookie(TOKEN_COOKIE, null);
-      const data = await raw('Refresh', { token });
+      let data;
+      try { data = await raw('Refresh', { token }); } catch (e) {
+        // Le serveur a répondu et refuse le jeton : session perdue. Suwayomi signale un jeton invalide, expiré,
+        // d'une autre clé ou d'un compte disparu par une réponse 200 avec errors[] (jamais un 401 : voir
+        // COMPAT-WATCH), que raw() traduit en ApiError(400). Une panne réseau (OfflineError, y compris
+        // 502-504) ou un refus passager (408, 429, 5xx) garde le jeton : hors ligne, on ne déconnecte pas.
+        // Un 500 est traité comme passager : le serveur ne l'emploie pas pour un jeton refusé.
+        const transient = e instanceof ApiError && (e.status >= 500 || e.status === 408 || e.status === 429);
+        if (e instanceof OfflineError || transient) throw e;
+        clearAuth();
+        throw e instanceof AuthError ? e : new AuthError('Session expirée');
+      }
       setCookie(TOKEN_COOKIE, data.refreshToken.accessToken);
       scheduleRefresh(data.refreshToken.accessToken);
     })().finally(() => { refreshing = null; });
